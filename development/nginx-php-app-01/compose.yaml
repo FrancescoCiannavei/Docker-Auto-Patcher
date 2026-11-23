@@ -1,0 +1,21 @@
+services:
+  web:
+    image: nginx:1.30-alpine
+    ports:
+      - "5082:80"
+    volumes:
+      - ./:/var/www/html:ro
+      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+  app:
+    image: php:8.5-fpm-alpine
+    volumes:
+      - ./:/var/www/html
+
+# Fixed subnet outside Docker's default pools, which are exhausted on this machine.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.82.0.0/24

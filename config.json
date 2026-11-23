@@ -20,6 +20,20 @@
 					"command": "nginx -v"
 				}
 			]
+		},
+		{
+			"name": "Nginx PHP App 01",
+			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-php-app-01",
+			"images": [
+				{
+					"image": "nginx:1.30-alpine",
+					"command": "nginx -v"
+				},
+				{
+					"image": "php:8.5-fpm-alpine",
+					"command": "php -v"
+				}
+			]
 		}
 	]
 }
