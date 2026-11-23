@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -27,6 +28,25 @@ type Image struct {
 	Command string `json:"command"`
 }
 
+type Service struct {
+	Name   string
+	Image  string
+	State  string
+	Digest string
+}
+
+type ImageInfo struct {
+	RepoTags    []string `json:"RepoTags"`
+	RepoDigests []string `json:"RepoDigests"`
+}
+
+type RemoteManifest struct {
+	Digest    string `json:"digest"`
+	Manifests []struct {
+		Digest string `json:"digest"`
+	} `json:"manifests"`
+}
+
 func main() {
 	data, err := os.ReadFile("config.json")
 	if err != nil {
@@ -44,7 +64,8 @@ func main() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		cmd := exec.CommandContext(ctx, "docker", "compose", "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}")
+		cmd := exec.CommandContext(ctx, "docker", "compose", "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.Label `com.docker.compose.image`}}")
+
 		cmd.Dir = app.Path
 
 		out, err := cmd.Output()
@@ -57,7 +78,38 @@ func main() {
 			log.Fatal(err) // smt like docker binary not found
 		}
 
-		fmt.Print(string(out))
-	}
+		var services []Service
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if line == "" {
+				continue
+			}
+			fields := strings.Split(line, "\t")
+			services = append(services, Service{Name: fields[0], Image: fields[1], State: fields[2], Digest: fields[3]})
 
+			remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", fields[1], "--format", "{{json .Manifest}}")
+			remoteOut, err := remoteCmd.Output()
+			if err != nil {
+				var exitErr *exec.ExitError
+				if errors.As(err, &exitErr) {
+					log.Fatalf("docker buildx imagetools inspect %s failed: %s", fields[1], exitErr.Stderr)
+				}
+				log.Fatal(err)
+			}
+			var remote RemoteManifest
+			if err := json.Unmarshal(remoteOut, &remote); err != nil {
+				log.Fatalf("parsing manifest of %s: %v", fields[1], err)
+			}
+
+			upToDate := fields[3] == remote.Digest
+			for _, m := range remote.Manifests {
+				if m.Digest == fields[3] {
+					upToDate = true
+					break
+				}
+			}
+			fmt.Printf("%s (%s) up to date: %t\n", fields[0], fields[1], upToDate)
+			// TODO: update the image :D
+		}
+		fmt.Print(services)
+	}
 }
