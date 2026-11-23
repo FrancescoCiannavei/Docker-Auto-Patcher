@@ -61,6 +61,30 @@ func getApps() []Application {
 	return cfg.Applications
 }
 
+func performUpdate(app Application) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
+	for _, args := range [][]string{
+		{"compose", "pull"},
+		{"compose", "up", "-d"},
+	} {
+		cmd := exec.CommandContext(ctx, "docker", args...)
+		cmd.Dir = app.Path
+
+		out, err := cmd.Output()
+		if err != nil {
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) {
+				log.Fatalf("docker %s failed: %s", strings.Join(args, " "), exitErr.Stderr)
+			}
+			log.Fatal(err)
+		}
+		fmt.Println(string(out))
+	}
+	fmt.Println("performed update")
+}
+
 func checkForUpdate(app Application) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -109,7 +133,9 @@ func checkForUpdate(app Application) {
 			}
 		}
 		fmt.Printf("%s (%s) up to date: %t\n", fields[0], fields[1], upToDate)
-		// TODO: update the image :D
+		if !upToDate {
+			performUpdate(app)
+		}
 	}
 }
 
