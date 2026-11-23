@@ -66,8 +66,8 @@ func performUpdate(app Application) {
 	defer cancel()
 
 	for _, args := range [][]string{
-		{"compose", "pull"},
-		{"compose", "up", "-d"},
+		{"compose", "pull"},     // Pulls the udpate
+		{"compose", "up", "-d"}, // Rebuilds the container // TODO: allow custom commands here
 	} {
 		cmd := exec.CommandContext(ctx, "docker", args...)
 		cmd.Dir = app.Path
@@ -82,6 +82,7 @@ func performUpdate(app Application) {
 		}
 		fmt.Println(string(out))
 	}
+	checkForUpdate(app) // Need to loop back to the caller function, the update might fail // TODO: add a limit or something to prevent infinite loops :D
 	fmt.Println("performed update")
 }
 
