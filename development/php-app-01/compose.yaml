@@ -1,0 +1,15 @@
+services:
+  app:
+    image: php:8.5-cli-alpine
+    working_dir: /app
+    command: ["php", "-S", "0.0.0.0:8080", "-t", "/app"]
+    ports:
+      - "5080:8080"
+    volumes:
+      - ./:/app
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.80.0.0/24
