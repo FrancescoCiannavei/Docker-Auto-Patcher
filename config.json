@@ -1,0 +1,25 @@
+{
+	"schedule-minutes": "15",
+	"applications": [
+		{
+			"name": "PHP App 01",
+			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/php-app-01",
+			"images": [
+				{
+					"image": "php:8.5-cli-alpine",
+					"command": "php -v"
+				}
+			]
+		},
+		{
+			"name": "Nginx App 01",
+			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-app-01",
+			"images": [
+				{
+					"image": "nginx:1.27-alpine",
+					"command": "nginx -v"
+				}
+			]
+		}
+	]
+}
