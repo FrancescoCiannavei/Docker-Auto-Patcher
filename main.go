@@ -12,6 +12,10 @@ import (
 	"time"
 )
 
+// We give the update retry a limit, we don't want to create an infinite loop
+// The update might fail a second time, better to wait for the next run
+const maxUpdateAttempts = 1
+
 type Config struct {
 	ScheduleMinutes string        `json:"schedule-minutes"`
 	Applications    []Application `json:"applications"`
@@ -61,7 +65,7 @@ func getApps() []Application {
 	return cfg.Applications
 }
 
-func performUpdate(app Application) {
+func performUpdate(app Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
@@ -82,11 +86,12 @@ func performUpdate(app Application) {
 		}
 		fmt.Println(string(out))
 	}
-	checkForUpdate(app) // Need to loop back to the caller function, the update might fail // TODO: add a limit or something to prevent infinite loops :D
 	fmt.Println("performed update")
+
+	checkForUpdate(app, counter) // Need to loop back to the caller function, the update might fail
 }
 
-func checkForUpdate(app Application) {
+func checkForUpdate(app Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -135,7 +140,11 @@ func checkForUpdate(app Application) {
 		}
 		fmt.Printf("%s (%s) up to date: %t\n", fields[0], fields[1], upToDate)
 		if !upToDate {
-			performUpdate(app)
+			if counter >= maxUpdateAttempts {
+				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", fields[0], fields[1], counter)
+				continue
+			}
+			performUpdate(app, counter+1)
 		}
 	}
 }
@@ -144,6 +153,6 @@ func main() {
 	applications := getApps()
 
 	for _, app := range applications {
-		checkForUpdate(app)
+		checkForUpdate(app, 0)
 	}
 }
