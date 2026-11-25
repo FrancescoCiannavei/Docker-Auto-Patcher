@@ -22,9 +22,10 @@ type Config struct {
 }
 
 type Application struct {
-	Name   string  `json:"name"`
-	Path   string  `json:"path"`
-	Images []Image `json:"images"`
+	Name                string  `json:"name"`
+	Path                string  `json:"path"`
+	ComposeBuildCommand string  `json:"compose-build-command"`
+	Images              []Image `json:"images"`
 }
 
 type Image struct {
@@ -69,9 +70,14 @@ func performUpdate(app Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
+	dockerComposeCommand := []string{"compose", "up", "-d"}
+	if app.ComposeBuildCommand != "" { // Allows user to choose custom docker compose build commands (custom .env, custom compose files, etc.)
+		dockerComposeCommand = strings.Fields(app.ComposeBuildCommand)
+	}
+
 	for _, args := range [][]string{
-		{"compose", "pull"},     // Pulls the udpate
-		{"compose", "up", "-d"}, // Rebuilds the container // TODO: allow custom commands here
+		{"compose", "pull"},  // Pulls the udpate
+		dockerComposeCommand, // Rebuilds the container
 	} {
 		cmd := exec.CommandContext(ctx, "docker", args...)
 		cmd.Dir = app.Path

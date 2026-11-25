@@ -4,6 +4,7 @@
 		{
 			"name": "PHP App 01",
 			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/php-app-01",
+			"compose-build-command": "docker compose up -d build -f docker-production-v5-final-v9.yml",
 			"images": [
 				{
 					"image": "php:8.5-cli-alpine",
@@ -32,6 +33,17 @@
 				{
 					"image": "php:8.5-fpm-alpine",
 					"command": "php -v"
+				}
+			]
+		},
+		{
+			"name": "Nginx App 02",
+			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-app-02",
+			"compose-build-command": "compose --env-file .env.production -f compose.production.yaml up -d",
+			"images": [
+				{
+					"image": "nginx:1.30-alpine",
+					"command": "nginx -v"
 				}
 			]
 		}

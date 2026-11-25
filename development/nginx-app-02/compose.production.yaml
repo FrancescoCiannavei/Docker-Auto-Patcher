@@ -1,0 +1,17 @@
+# Deliberately not named compose.yaml and fed by .env.production: this app tests
+# "compose-build-command" with a custom compose file and env file, which plain
+# "docker compose" commands won't find.
+services:
+  web:
+    image: nginx:1.30-alpine
+    ports:
+      - "${NGINX_PORT:?NGINX_PORT is not set, pass --env-file .env.production}:80"
+    volumes:
+      - ./:/usr/share/nginx/html:ro
+
+# Fixed subnet outside Docker's default pools, which are exhausted on this machine.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.83.0.0/24
