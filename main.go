@@ -52,6 +52,23 @@ type RemoteManifest struct {
 	} `json:"manifests"`
 }
 
+// A struct instead of a string type so a bare string literal can't be passed as a Level
+type Level struct {
+	name string
+}
+
+func (l Level) String() string { return l.name }
+
+var (
+	LevelTrace  = Level{"TRACE"}  // Development only, never commit calls at this level
+	LevelDebug  = Level{"DEBUG"}  // Anything that happens, trim down before production
+	LevelInfo   = Level{"INFO"}   // User-driven actions and scheduled operations
+	LevelNotice = Level{"NOTICE"} // Notable events that aren't errors, the usual production level
+	LevelWarn   = Level{"WARN"}   // Events that could turn into an error (slow calls, near capacity)
+	LevelError  = Level{"ERROR"}  // Error conditions, e.g. failed API calls
+	LevelFatal  = Level{"FATAL"}  // The program can't continue and should exit
+)
+
 func getApps() []Application {
 	data, err := os.ReadFile("config.json")
 	if err != nil {
@@ -155,10 +172,31 @@ func checkForUpdate(app Application, counter int) {
 	}
 }
 
-func main() {
-	applications := getApps()
+// func main() {
+// 	applications := getApps()
 
-	for _, app := range applications {
-		checkForUpdate(app, 0)
+// 	for _, app := range applications {
+// 		checkForUpdate(app, 0)
+// 	}
+// }
+
+// 10 commandments of logging: https://www.masterzen.fr/2013/01/13/the-10-commandments-of-logging/
+func writeLog(message string, level Level) {
+	name := "./logs/" + time.Now().Format(time.DateOnly) + ".log"
+
+	f, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		log.Fatal(err)
 	}
+	defer f.Close()
+
+	if level == (Level{}) { // Level{} still compiles, don't write an empty level
+		level = LevelInfo
+	}
+
+	fmt.Fprintln(f, "["+time.Now().Format(time.TimeOnly)+"]", "["+level.String()+"]", message)
+}
+
+func main() {
+	writeLog("test123", LevelInfo)
 }
