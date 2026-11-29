@@ -10,28 +10,13 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
 )
 
 // We give the update retry a limit, we don't want to create an infinite loop
 // The update might fail a second time, better to wait for the next run
 const maxUpdateAttempts = 1
-
-type Config struct {
-	ScheduleMinutes string        `json:"schedule-minutes"`
-	Applications    []Application `json:"applications"`
-}
-
-type Application struct {
-	Name                string  `json:"name"`
-	Path                string  `json:"path"`
-	ComposeBuildCommand string  `json:"compose-build-command"`
-	Images              []Image `json:"images"`
-}
-
-type Image struct {
-	Image   string `json:"image"`
-	Command string `json:"command"`
-}
 
 type Service struct {
 	Name   string
@@ -69,21 +54,7 @@ var (
 	LevelFatal  = Level{"FATAL"}  // The program can't continue and should exit
 )
 
-func getApps() []Application {
-	data, err := os.ReadFile("config.json")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	var cfg Config
-	if err := json.Unmarshal(data, &cfg); err != nil {
-		log.Fatal(err)
-	}
-
-	return cfg.Applications
-}
-
-func performUpdate(app Application, counter int) {
+func performUpdate(app config.Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
@@ -114,7 +85,7 @@ func performUpdate(app Application, counter int) {
 	checkForUpdate(app, counter) // Need to loop back to the caller function, the update might fail
 }
 
-func checkForUpdate(app Application, counter int) {
+func checkForUpdate(app config.Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -172,14 +143,6 @@ func checkForUpdate(app Application, counter int) {
 	}
 }
 
-// func main() {
-// 	applications := getApps()
-
-// 	for _, app := range applications {
-// 		checkForUpdate(app, 0)
-// 	}
-// }
-
 // 10 commandments of logging: https://www.masterzen.fr/2013/01/13/the-10-commandments-of-logging/
 func writeLog(message string, level Level) {
 	name := "./logs/" + time.Now().Format(time.DateOnly) + ".log"
@@ -198,5 +161,13 @@ func writeLog(message string, level Level) {
 }
 
 func main() {
-	writeLog("test123", LevelInfo)
+	applications := config.GetApps()
+
+	for _, app := range applications {
+		checkForUpdate(app, 0)
+	}
 }
+
+// func main() {
+// 	writeLog("test123", LevelInfo)
+// }
