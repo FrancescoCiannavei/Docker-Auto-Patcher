@@ -36,18 +36,21 @@ type RemoteManifest struct {
 	} `json:"manifests"`
 }
 
+// ComposeUpArgs returns the docker arguments that start the app's containers
+func ComposeUpArgs(app config.Application) []string {
+	if app.ComposeBuildCommand != "" { // Allows user to choose custom docker compose build commands (custom .env, custom compose files, etc.)
+		return strings.Fields(app.ComposeBuildCommand)
+	}
+	return []string{"compose", "up", "-d"}
+}
+
 func performUpdate(app config.Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	dockerComposeCommand := []string{"compose", "up", "-d"}
-	if app.ComposeBuildCommand != "" { // Allows user to choose custom docker compose build commands (custom .env, custom compose files, etc.)
-		dockerComposeCommand = strings.Fields(app.ComposeBuildCommand)
-	}
-
 	for _, args := range [][]string{
-		{"compose", "pull"},  // Pulls the udpate
-		dockerComposeCommand, // Rebuilds the container
+		{"compose", "pull"}, // Pulls the udpate
+		ComposeUpArgs(app),  // Rebuilds the container
 	} {
 		cmd := exec.CommandContext(ctx, "docker", args...)
 		cmd.Dir = app.Path

@@ -1,5 +1,21 @@
 # DEV
 
+## Start the test containers
+
+If you need to start the containers you can run
+
+```bash
+go run ./cmd/dev up
+```
+
+If you don't need them anymore you can run
+
+```bash
+go run ./cmd/dev down
+```
+
+## Downgrade to a older patch
+
 If you need to work on the image updating feature you can put one of the apps on an old patch without touching its `compose.yaml`: pull an old patch, tag it with the tag the `compose.yaml` uses, and recreate the container.
 
 ```bash

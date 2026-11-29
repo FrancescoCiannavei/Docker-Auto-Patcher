@@ -11,3 +11,4 @@ This is a list of all the things that need to be done.
 - [ ] Create a makefile for compilation/testing/debugging
 - [ ] Write tests/ask claude to write tests :D
 - [ ] Configure delve
+- [ ] Write the docs :D
