@@ -36,12 +36,19 @@ type RemoteManifest struct {
 	} `json:"manifests"`
 }
 
+// composeArgs returns the docker arguments for a compose subcommand, with the app's custom arguments applied
+// Flags like -f and --env-file belong to compose itself, so they must come before the subcommand
+func composeArgs(app config.Application, subcommand ...string) []string {
+	args := []string{"compose"}
+	for flag, value := range app.ComposeBuildArguments { // Allows user to choose custom compose files, .env files, etc.
+		args = append(args, flag, value)
+	}
+	return append(args, subcommand...)
+}
+
 // ComposeUpArgs returns the docker arguments that start the app's containers
 func ComposeUpArgs(app config.Application) []string {
-	if app.ComposeBuildCommand != "" { // Allows user to choose custom docker compose build commands (custom .env, custom compose files, etc.)
-		return strings.Fields(app.ComposeBuildCommand)
-	}
-	return []string{"compose", "up", "-d"}
+	return composeArgs(app, "up", "-d")
 }
 
 func performUpdate(app config.Application, counter int) {
@@ -49,8 +56,8 @@ func performUpdate(app config.Application, counter int) {
 	defer cancel()
 
 	for _, args := range [][]string{
-		{"compose", "pull"}, // Pulls the udpate
-		ComposeUpArgs(app),  // Rebuilds the container
+		composeArgs(app, "pull"), // Pulls the udpate
+		ComposeUpArgs(app),       // Rebuilds the container
 	} {
 		cmd := exec.CommandContext(ctx, "docker", args...)
 		cmd.Dir = app.Path
@@ -74,7 +81,7 @@ func CheckForUpdate(app config.Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "docker", "compose", "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.Label `com.docker.compose.image`}}")
+	cmd := exec.CommandContext(ctx, "docker", composeArgs(app, "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.Label `com.docker.compose.image`}}")...)
 
 	cmd.Dir = app.Path
 

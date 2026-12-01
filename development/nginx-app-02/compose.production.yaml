@@ -1,5 +1,5 @@
 # Deliberately not named compose.yaml and fed by .env.production: this app tests
-# "compose-build-command" with a custom compose file and env file, which plain
+# "compose-build-arguments" with a custom compose file and env file, which plain
 # "docker compose" commands won't find.
 services:
   web:

@@ -12,10 +12,10 @@ type Image struct {
 }
 
 type Application struct {
-	Name                string  `json:"name"`
-	Path                string  `json:"path"`
-	ComposeBuildCommand string  `json:"compose-build-command"`
-	Images              []Image `json:"images"`
+	Name                  string            `json:"name"`
+	Path                  string            `json:"path"`
+	ComposeBuildArguments map[string]string `json:"compose-build-arguments"`
+	Images                []Image           `json:"images"`
 }
 
 type Config struct {
