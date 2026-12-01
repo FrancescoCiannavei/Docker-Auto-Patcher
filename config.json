@@ -3,37 +3,15 @@
 	"applications": [
 		{
 			"name": "PHP App 01",
-			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/php-app-01",
-			"images": [
-				{
-					"image": "php:8.5-cli-alpine",
-					"command": "php -v"
-				}
-			]
+			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/php-app-01"
 		},
 		{
 			"name": "Nginx App 01",
-			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-app-01",
-			"images": [
-				{
-					"image": "nginx:1.27-alpine",
-					"command": "nginx -v"
-				}
-			]
+			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-app-01"
 		},
 		{
 			"name": "Nginx PHP App 01",
-			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-php-app-01",
-			"images": [
-				{
-					"image": "nginx:1.30-alpine",
-					"command": "nginx -v"
-				},
-				{
-					"image": "php:8.5-fpm-alpine",
-					"command": "php -v"
-				}
-			]
+			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-php-app-01"
 		},
 		{
 			"name": "Nginx App 02",
@@ -41,13 +19,7 @@
 			"compose-build-arguments": {
 				"-f": "compose.production.yaml",
 				"--env-file": ".env.production"
-			},
-			"images": [
-				{
-					"image": "nginx:1.30-alpine",
-					"command": "nginx -v"
-				}
-			]
+			}
 		}
 	]
 }
