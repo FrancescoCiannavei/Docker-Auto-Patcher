@@ -22,7 +22,7 @@ type Config struct {
 	Applications    []Application `json:"applications"`
 }
 
-func GetApps() []Application {
+func GetConfig() Config {
 	data, err := os.ReadFile("config.json")
 	if err != nil {
 		log.Fatal(err)
@@ -33,5 +33,9 @@ func GetApps() []Application {
 		log.Fatal(err)
 	}
 
-	return cfg.Applications
+	return cfg
+}
+
+func GetApps() []Application {
+	return GetConfig().Applications
 }

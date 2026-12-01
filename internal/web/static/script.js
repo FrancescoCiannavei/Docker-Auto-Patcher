@@ -1,11 +1,22 @@
 const API_URL = "/api/v1";
 
-async function fetchApps() {
-	const response = await fetch(`${API_URL}/apps`);
+async function fetchJSON(path) {
+	const response = await fetch(`${API_URL}${path}`);
 	if (!response.ok) {
-		throw new Error(`GET /apps failed with status ${response.status}`);
+		throw new Error(`GET ${path} failed with status ${response.status}`);
 	}
 	return response.json();
+}
+
+async function showSchedule() {
+	const schedule = document.getElementById("schedule");
+
+	try {
+		const data = await fetchJSON("/schedule");
+		document.getElementById("schedule-minutes").textContent = data["schedule-minutes"];
+	} catch (err) {
+		schedule.textContent = `Could not load the schedule: ${err.message}`;
+	}
 }
 
 async function showApps() {
@@ -14,7 +25,7 @@ async function showApps() {
 
 	let apps;
 	try {
-		apps = await fetchApps();
+		apps = await fetchJSON("/apps");
 	} catch (err) {
 		status.textContent = `Could not load the applications: ${err.message}`;
 		return;
@@ -34,4 +45,5 @@ async function showApps() {
 	}
 }
 
+showSchedule();
 showApps();

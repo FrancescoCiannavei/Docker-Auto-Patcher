@@ -43,17 +43,24 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
+type scheduleResponse struct {
+	ScheduleMinutes string `json:"schedule-minutes"`
+}
+
 func serveApi(mux *http.ServeMux) {
-	// Loaded once at startup, GetApps exits the process on a bad config and that can't happen mid-request
-	apps := config.GetApps()
+	// Loaded once at startup, GetConfig exits the process on a bad config and that can't happen mid-request
+	cfg := config.GetConfig()
 
 	api := http.NewServeMux()
+	api.HandleFunc("GET /schedule", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, scheduleResponse{ScheduleMinutes: cfg.ScheduleMinutes})
+	})
 	api.HandleFunc("GET /apps", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, apps)
+		writeJSON(w, http.StatusOK, cfg.Applications)
 	})
 	api.HandleFunc("GET /apps/{name}", func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("name")
-		for _, app := range apps {
+		for _, app := range cfg.Applications {
 			if app.Name == name {
 				writeJSON(w, http.StatusOK, app)
 				return
