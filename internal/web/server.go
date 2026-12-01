@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+
+	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
 )
 
 // Embedded so the binary serves the files from wherever it runs, not only from the repo root
@@ -37,17 +39,28 @@ func serveStatic(mux *http.ServeMux) {
 	mux.Handle("/static/", http.FileServerFS(static))
 }
 
-type helloResponse struct {
-	Message string `json:"message"`
+type errorResponse struct {
+	Error string `json:"error"`
 }
 
 func serveApi(mux *http.ServeMux) {
+	// Loaded once at startup, GetApps exits the process on a bad config and that can't happen mid-request
+	apps := config.GetApps()
+
 	api := http.NewServeMux()
-	api.HandleFunc("GET /hello-world", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, helloResponse{Message: "Hello, World!"})
+	api.HandleFunc("GET /apps", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, apps)
 	})
-	// api.HandleFunc("GET /apps", ...)
-	// api.HandleFunc("POST /apps/{name}/update", ...)
+	api.HandleFunc("GET /apps/{name}", func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("name")
+		for _, app := range apps {
+			if app.Name == name {
+				writeJSON(w, http.StatusOK, app)
+				return
+			}
+		}
+		writeJSON(w, http.StatusNotFound, errorResponse{Error: "app not found"})
+	})
 
 	mux.Handle(apiPrefix+"/", http.StripPrefix(apiPrefix, api))
 }
