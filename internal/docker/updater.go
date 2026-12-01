@@ -51,7 +51,7 @@ func ComposeUpArgs(app config.Application) []string {
 	return composeArgs(app, "up", "-d")
 }
 
-func performUpdate(app config.Application, counter int) {
+func performApplicationUpdate(app config.Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
@@ -74,10 +74,10 @@ func performUpdate(app config.Application, counter int) {
 	}
 	fmt.Println("performed update")
 
-	CheckForUpdate(app, counter) // Need to loop back to the caller function, the update might fail
+	checkForUpdate(app, counter) // Need to loop back to the caller function, the update might fail
 }
 
-func CheckForUpdate(app config.Application, counter int) {
+func checkForUpdate(app config.Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -130,7 +130,15 @@ func CheckForUpdate(app config.Application, counter int) {
 				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", fields[0], fields[1], counter)
 				continue
 			}
-			performUpdate(app, counter+1)
+			performApplicationUpdate(app, counter+1)
 		}
+	}
+}
+
+func PerformUpdate() {
+	applications := config.GetApps()
+
+	for _, app := range applications {
+		checkForUpdate(app, 0)
 	}
 }
