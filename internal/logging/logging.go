@@ -59,7 +59,11 @@ func ListLogs(fromDate time.Time, toDate time.Time) []time.Time {
 	return logsList
 }
 
-func ReadLogs(date time.Time) {
+func ReadLog(date time.Time) string {
 	name := logsDir + date.Format(time.DateOnly) + logsFormat
-	fmt.Println(name)
+	data, err := os.ReadFile(name)
+	if err != nil {
+		return ""
+	}
+	return string(data)
 }

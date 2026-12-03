@@ -1,0 +1,34 @@
+.log-time {
+	color: #59636e;
+}
+
+/* One color per level in internal/logging/level.go */
+.log-level-trace {
+	color: #8250df;
+}
+
+.log-level-debug {
+	color: #0969da;
+}
+
+.log-level-info {
+	color: #1a7f37;
+}
+
+.log-level-notice {
+	color: #0e7490;
+}
+
+.log-level-warn {
+	color: #9a6700;
+}
+
+.log-level-error {
+	color: #cf222e;
+}
+
+/* A background so the line that stopped the app stands out from ERROR */
+.log-level-fatal {
+	background: #a40e26;
+	color: #ffffff;
+}
