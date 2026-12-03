@@ -27,5 +27,6 @@ func main() {
 	}()
 
 	//! We run the webserver
-	log.Fatal(web.StartWebServer("127.0.0.1:4000")) // TODO: allow users to choose the port in the .env
+	webListenAddress := cfg.WebListenAddress
+	log.Fatal(web.StartWebServer(webListenAddress))
 }

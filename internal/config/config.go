@@ -18,8 +18,9 @@ type Application struct {
 }
 
 type Config struct {
-	ScheduleMinutes string        `json:"schedule-minutes"`
-	Applications    []Application `json:"applications"`
+	ScheduleMinutes  string        `json:"schedule-minutes"`
+	WebListenAddress string        `json:"web-listen-address"`
+	Applications     []Application `json:"applications"`
 }
 
 func GetConfig() Config {
