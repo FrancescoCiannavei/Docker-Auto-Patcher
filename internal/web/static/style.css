@@ -1,34 +1,22 @@
-.log-time {
-	color: #59636e;
+@import "logs-info.css";
+@import "reset.css";
+
+
+:root {
+	--spacings: 15px;
+	--background-color: #222;
+	--text-color: #fff
 }
 
-/* One color per level in internal/logging/level.go */
-.log-level-trace {
-	color: #8250df;
+html{
+	background-color: var(--background-color);
+	color: var(--text-color);
 }
 
-.log-level-debug {
-	color: #0969da;
-}
-
-.log-level-info {
-	color: #1a7f37;
-}
-
-.log-level-notice {
-	color: #0e7490;
-}
-
-.log-level-warn {
-	color: #9a6700;
-}
-
-.log-level-error {
-	color: #cf222e;
-}
-
-/* A background so the line that stopped the app stands out from ERROR */
-.log-level-fatal {
-	background: #a40e26;
-	color: #ffffff;
+.wrapper{
+	max-width: 1200px;
+	margin-left: auto;
+	margin-right: auto;
+	padding-left: var(--spacings);
+	padding-right: var(--spacings);
 }

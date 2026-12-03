@@ -136,6 +136,7 @@ func checkForUpdate(app config.Application, counter int) {
 }
 
 func PerformUpdate() {
+	return // disabled updates while I work on the web app
 	applications := config.GetApps()
 
 	for _, app := range applications {
