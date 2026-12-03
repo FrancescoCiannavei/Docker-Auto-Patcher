@@ -36,10 +36,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func serveStatic(mux *http.ServeMux) {
 	// {$} matches only the root, otherwise "/" catches every unknown path and serves the index instead of a 404
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, static, "static/index.html")
+		http.ServeFileFS(w, r, static, "static/html/index.html")
 	})
 	mux.HandleFunc("GET /logs", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, static, "static/logs.html")
+		http.ServeFileFS(w, r, static, "static/html/logs.html")
 	})
 	mux.HandleFunc("GET /logs/{date}", func(w http.ResponseWriter, r *http.Request) {
 		// Every date gets the same page and log.js reads the date from the URL, so a malformed one 404s here like any other unknown path
@@ -47,7 +47,7 @@ func serveStatic(mux *http.ServeMux) {
 			http.NotFound(w, r)
 			return
 		}
-		http.ServeFileFS(w, r, static, "static/log.html")
+		http.ServeFileFS(w, r, static, "static/html/log.html")
 	})
 	// The embedded paths already start with static/, so /static/x maps to static/x without stripping the prefix
 	mux.Handle("/static/", http.FileServerFS(static))
