@@ -8,6 +8,8 @@
 	--section-spacing: 45px;
 	--background-color: #222;
 	--header-background-color: #375281;
+	--button-background-color: var(--header-background-color);
+	--button-hover-background-color: #46679e;
 	--text-color: #fff;
 	--link-color: #5b9dff;
 	--link-hover-color: #8ab8ff;
@@ -127,9 +129,35 @@ header {
 	margin-bottom: var(--section-spacing);
 }
 
-/* The h1's margin would add to the bottom padding and leave more space below the text than above */
-header .wrapper > :last-child {
+header .wrapper {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacings);
+}
+
+/* The h1's margin would push it off the nav's center line and add to the header's bottom padding */
+header h1 {
 	margin-bottom: 0;
+}
+
+/* White because the link blue is too low contrast on the header blue */
+nav a {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--text-color);
+	text-decoration: none;
+}
+
+nav a:hover {
+	color: var(--text-color);
+	text-decoration: underline;
+}
+
+nav a:focus-visible {
+	outline-color: var(--text-color);
 }
 
 footer {
@@ -153,4 +181,42 @@ footer {
 
 .section {
 	margin-bottom: var(--section-spacing);
+}
+
+/* border and cursor so the class also works on a <button>, which has its own border and default cursor */
+.button {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 10px 20px;
+	border: 0;
+	border-radius: 5px;
+	background-color: var(--button-background-color);
+	color: var(--text-color);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.button:hover {
+	background-color: var(--button-hover-background-color);
+	color: var(--text-color);
+}
+
+/* A mask instead of an <img> so the icon takes the text color, the SVG's currentColor doesn't reach into an image */
+.icon {
+	display: inline-block;
+	width: 20px;
+	height: 20px;
+	background-color: currentColor;
+	mask-position: center;
+	mask-repeat: no-repeat;
+	mask-size: contain;
+}
+
+.icon-home {
+	mask-image: url("../icons/home.svg");
+}
+
+.icon-logs {
+	mask-image: url("../icons/logs.svg");
 }
