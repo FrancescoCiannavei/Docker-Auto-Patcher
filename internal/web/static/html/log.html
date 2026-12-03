@@ -7,16 +7,24 @@
 	<link rel="stylesheet" href="/static/css/style.css">
 	<script type="module" src="/static/js/log.js"></script>
 </head>
-<body class="wrapper">
+<body>
 	<header>
-		<h1>Log <span id="log-date"></span></h1>
+		<div class="wrapper">
+			<h1>Log <span id="log-date"></span></h1>
+		</div>
 	</header>
 
-	<main>
-		<section>
+	<main class="wrapper">
+		<section class="section">
 			<p id="log-status">Loading log…</p>
 			<pre id="log-content"></pre>
 		</section>
 	</main>
+
+	<footer>
+		<div class="wrapper">
+			<p><a href="https://github.com/FrancescoCiannavei/Docker-Auto-Patcher" target="_blank" rel="noopener">Source code on GitHub</a></p>
+		</div>
+	</footer>
 </body>
 </html>

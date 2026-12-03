@@ -7,18 +7,29 @@
 	<link rel="stylesheet" href="/static/css/style.css">
 	<script type="module" src="/static/js/script.js"></script>
 </head>
-<body class="wrapper">
+<body>
 	<header>
-		<h1>Docker Auto Patcher</h1>
-		<p id="schedule">Checks for updates every <span id="schedule-minutes">…</span> minutes</p>
+		<div class="wrapper">
+			<h1>Docker Auto Patcher</h1>
+		</div>
 	</header>
 
-	<main>
-		<section>
+	<main class="wrapper">
+		<section class="section">
+			<p id="schedule">Checks for updates every <span id="schedule-minutes">…</span> minutes</p>
+		</section>
+
+		<section class="section">
 			<h2>Applications</h2>
 			<p id="apps-status">Loading applications…</p>
 			<ul id="apps-list"></ul>
 		</section>
 	</main>
+
+	<footer>
+		<div class="wrapper">
+			<p><a href="https://github.com/FrancescoCiannavei/Docker-Auto-Patcher" target="_blank" rel="noopener">Source code on GitHub</a></p>
+		</div>
+	</footer>
 </body>
 </html>

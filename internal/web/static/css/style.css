@@ -5,20 +5,152 @@
 
 :root {
 	--spacings: 15px;
+	--section-spacing: 45px;
 	--background-color: #222;
-	--text-color: #fff
+	--header-background-color: #375281;
+	--text-color: #fff;
+	--link-color: #5b9dff;
+	--link-hover-color: #8ab8ff;
+	--font-size-base: 16px;
+	--font-size-small: 14px;
+	--font-size-h1: 32px;
+	--font-size-h2: 26px;
+	--font-size-h3: 21px;
+	--font-size-h4: 18px;
+}
+
+/* Mobile-first, the headings only grow once the screen has room for them */
+@media (min-width: 768px) {
+	:root {
+		--font-size-h1: 44px;
+		--font-size-h2: 32px;
+		--font-size-h3: 24px;
+	}
 }
 
 html{
 	background-color: var(--background-color);
 	color: var(--text-color);
 	font-family: "Satoshi", system-ui, sans-serif;
+	font-size: var(--font-size-base);
 }
 
+/* reset.css sets line-height: 1, too tight for paragraphs and lists */
+body {
+	line-height: 1.5;
+	/* main grows into the free space, which pushes the footer to the bottom on short pages */
+	display: flex;
+	flex-direction: column;
+	min-height: 100dvh;
+}
+
+main {
+	flex-grow: 1;
+}
+
+h1, h2, h3, h4, h5, h6 {
+	font-weight: 700;
+	line-height: 1.2;
+	margin-bottom: var(--spacings);
+}
+
+h1 {
+	font-size: var(--font-size-h1);
+}
+
+h2 {
+	font-size: var(--font-size-h2);
+}
+
+h3 {
+	font-size: var(--font-size-h3);
+}
+
+h4, h5, h6 {
+	font-size: var(--font-size-h4);
+}
+
+input, button {
+	font: inherit;
+}
+
+form {
+	margin-bottom: var(--spacings);
+}
+
+pre {
+	font-size: var(--font-size-small);
+}
+
+a {
+	color: var(--link-color);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+a:hover {
+	color: var(--link-hover-color);
+}
+
+a:focus-visible {
+	outline: 2px solid var(--link-color);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+/* reset.css removes the bullets and numbers */
+ul, ol {
+	padding-left: 20px;
+	margin-bottom: var(--spacings);
+}
+
+ul {
+	list-style: disc;
+}
+
+ol {
+	list-style: decimal;
+}
+
+li + li {
+	margin-top: 5px;
+}
+
+li::marker {
+	color: var(--link-color);
+}
+
+header {
+	background-color: var(--header-background-color);
+	padding-top: var(--spacings);
+	padding-bottom: var(--spacings);
+	margin-bottom: var(--section-spacing);
+}
+
+/* The h1's margin would add to the bottom padding and leave more space below the text than above */
+header .wrapper > :last-child {
+	margin-bottom: 0;
+}
+
+footer {
+	padding-top: var(--spacings);
+	padding-bottom: var(--spacings);
+	border-top: 1px solid var(--header-background-color);
+	font-size: var(--font-size-small);
+	text-align: center;
+}
+
+/* main is a flex item, and the auto margins alone would shrink it to the width of its content */
 .wrapper{
+	width: 100%;
+	box-sizing: border-box;
 	max-width: 1200px;
 	margin-left: auto;
 	margin-right: auto;
 	padding-left: var(--spacings);
 	padding-right: var(--spacings);
+}
+
+.section {
+	margin-bottom: var(--section-spacing);
 }

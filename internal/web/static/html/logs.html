@@ -7,13 +7,15 @@
 	<link rel="stylesheet" href="/static/css/style.css">
 	<script type="module" src="/static/js/logs.js"></script>
 </head>
-<body class="wrapper">
+<body>
 	<header>
-		<h1>Logs</h1>
+		<div class="wrapper">
+			<h1>Logs</h1>
+		</div>
 	</header>
 
-	<main>
-		<section>
+	<main class="wrapper">
+		<section class="section">
 			<!-- A plain GET form so the filter ends up in the URL and the page reads it back on load -->
 			<form id="logs-filter" method="get" action="/logs">
 				<label for="from">From</label>
@@ -27,5 +29,11 @@
 			<ul id="logs-list"></ul>
 		</section>
 	</main>
+
+	<footer>
+		<div class="wrapper">
+			<p><a href="https://github.com/FrancescoCiannavei/Docker-Auto-Patcher" target="_blank" rel="noopener">Source code on GitHub</a></p>
+		</div>
+	</footer>
 </body>
 </html>
