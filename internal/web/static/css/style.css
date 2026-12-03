@@ -202,6 +202,12 @@ footer {
 	color: var(--text-color);
 }
 
+.icon-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
 /* A mask instead of an <img> so the icon takes the text color, the SVG's currentColor doesn't reach into an image */
 .icon {
 	display: inline-block;
@@ -219,4 +225,8 @@ footer {
 
 .icon-logs {
 	mask-image: url("../icons/logs.svg");
+}
+
+.icon-arrow-left {
+	mask-image: url("../icons/arrow-left.svg");
 }
