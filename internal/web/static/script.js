@@ -1,12 +1,4 @@
-const API_URL = "/api/v1";
-
-async function fetchJSON(path) {
-	const response = await fetch(`${API_URL}${path}`);
-	if (!response.ok) {
-		throw new Error(`GET ${path} failed with status ${response.status}`);
-	}
-	return response.json();
-}
+import { fetchJSON } from "./api.js";
 
 async function showSchedule() {
 	const schedule = document.getElementById("schedule");

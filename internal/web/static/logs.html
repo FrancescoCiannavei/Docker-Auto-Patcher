@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Logs - Docker Auto Patcher</title>
+	<link rel="stylesheet" href="/static/style.css">
+	<script type="module" src="/static/logs.js"></script>
+</head>
+<body>
+	<header>
+		<h1>Logs</h1>
+	</header>
+
+	<main>
+		<section>
+			<!-- A plain GET form so the filter ends up in the URL and the page reads it back on load -->
+			<form id="logs-filter" method="get" action="/logs">
+				<label for="from">From</label>
+				<input type="text" id="from" name="from" placeholder="YYYY-MM-DD">
+				<label for="to">To</label>
+				<input type="text" id="to" name="to" placeholder="YYYY-MM-DD">
+				<button type="submit">Filter</button>
+			</form>
+
+			<p id="logs-status">Loading logs…</p>
+			<ul id="logs-list"></ul>
+		</section>
+	</main>
+</body>
+</html>

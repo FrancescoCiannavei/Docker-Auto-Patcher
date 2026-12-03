@@ -4,12 +4,16 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 )
 
+const logsDir = "./logs/"
+const logsFormat = ".log"
+
 // 10 commandments of logging: https://www.masterzen.fr/2013/01/13/the-10-commandments-of-logging/
 func WriteLog(message string, level Level) {
-	name := "./logs/" + time.Now().Format(time.DateOnly) + ".log"
+	name := logsDir + time.Now().Format(time.DateOnly) + logsFormat
 
 	f, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -24,5 +28,38 @@ func WriteLog(message string, level Level) {
 	fmt.Fprintln(f, "["+time.Now().Format(time.TimeOnly)+"]", "["+level.String()+"]", message)
 }
 
-// TODO: Build a read logs function
-// func ReadLogs() {}
+// Returns a list of dates based on the log files we have
+// If we have a log on date 2026-12-03 we get the 2026-12-03.log file, we return an array with that date included
+func ListLogs(fromDate time.Time, toDate time.Time) []time.Time {
+	var logsList []time.Time
+	logFiles, err := os.ReadDir("./logs/")
+	if err != nil {
+		return nil
+	}
+	for _, file := range logFiles {
+		if file.IsDir() {
+			continue
+		}
+		if strings.HasSuffix(file.Name(), ".log") { // We only care about .log files, there might be other file types
+			logName := strings.Replace(file.Name(), ".log", "", 1)
+			date, err := time.Parse(time.DateOnly, logName)
+			if err != nil {
+				continue
+			}
+			// A zero time leaves that side of the range open, both bounds are inclusive
+			if !fromDate.IsZero() && date.Before(fromDate) {
+				continue
+			}
+			if !toDate.IsZero() && date.After(toDate) {
+				continue
+			}
+			logsList = append(logsList, date)
+		}
+	}
+	return logsList
+}
+
+func ReadLogs(date time.Time) {
+	name := logsDir + date.Format(time.DateOnly) + logsFormat
+	fmt.Println(name)
+}
