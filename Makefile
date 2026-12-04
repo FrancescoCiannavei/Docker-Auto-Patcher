@@ -2,7 +2,7 @@ BINARY := docker-auto-patcher
 BIN_DIR := bin
 
 .DEFAULT_GOAL := help
-.PHONY: help build run test vet fmt check debug dev-up dev-down clean
+.PHONY: help build run test debug dev-up dev-down
 
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -19,8 +19,9 @@ debug: ## Runs the app using delve
 build: ## Compile the binary into bin/
 	go build -o $(BIN_DIR)/$(BINARY) .
 
-test: ## Run the tests
-	# TODO: Write tests :D
+test: ## Run vet and then tests
+	go vet ./...
+	go test ./internal/...
 
 dev-up: ## Start the development containers
 	go run ./cmd/dev up
