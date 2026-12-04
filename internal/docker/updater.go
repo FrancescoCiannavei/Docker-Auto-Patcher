@@ -95,44 +95,57 @@ func checkForUpdate(app config.Application, counter int) {
 		log.Fatal(err) // smt like docker binary not found
 	}
 
-	var services []Service
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if line == "" {
-			continue
-		}
-		fields := strings.Split(line, "\t")
-		services = append(services, Service{Name: fields[0], Image: fields[1], State: fields[2], Digest: fields[3]})
-
-		remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", fields[1], "--format", "{{json .Manifest}}")
+	for _, service := range parseServices(string(out)) {
+		remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", service.Image, "--format", "{{json .Manifest}}")
 		remoteOut, err := remoteCmd.Output()
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
-				log.Fatalf("docker buildx imagetools inspect %s failed: %s", fields[1], exitErr.Stderr)
+				log.Fatalf("docker buildx imagetools inspect %s failed: %s", service.Image, exitErr.Stderr)
 			}
 			log.Fatal(err)
 		}
 		var remote RemoteManifest
 		if err := json.Unmarshal(remoteOut, &remote); err != nil {
-			log.Fatalf("parsing manifest of %s: %v", fields[1], err)
+			log.Fatalf("parsing manifest of %s: %v", service.Image, err)
 		}
 
-		upToDate := fields[3] == remote.Digest
-		for _, m := range remote.Manifests {
-			if m.Digest == fields[3] {
-				upToDate = true
-				break
-			}
-		}
-		fmt.Printf("%s (%s) up to date: %t\n", fields[0], fields[1], upToDate)
+		upToDate := isUpToDate(service.Digest, remote)
+		fmt.Printf("%s (%s) up to date: %t\n", service.Name, service.Image, upToDate)
 		if !upToDate {
 			if counter >= maxUpdateAttempts {
-				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", fields[0], fields[1], counter)
+				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", service.Name, service.Image, counter)
 				continue
 			}
 			performApplicationUpdate(app, counter+1)
 		}
 	}
+}
+
+// parseServices reads the output of checkForUpdate's docker compose ps, one tab-separated service per line
+func parseServices(out string) []Service {
+	var services []Service
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		if line == "" {
+			continue
+		}
+		fields := strings.Split(line, "\t")
+		services = append(services, Service{Name: fields[0], Image: fields[1], State: fields[2], Digest: fields[3]})
+	}
+	return services
+}
+
+// A multi-platform image has a digest per platform, so the local digest can match one of the manifests instead of the top-level one
+func isUpToDate(digest string, remote RemoteManifest) bool {
+	if digest == remote.Digest {
+		return true
+	}
+	for _, m := range remote.Manifests {
+		if m.Digest == digest {
+			return true
+		}
+	}
+	return false
 }
 
 func PerformUpdate() {
