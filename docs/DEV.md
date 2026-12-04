@@ -45,3 +45,7 @@ docker compose up -d
 
 > [!NOTE]
 > The tag is local to the whole machine, not to the app. Any other project using the same tag gets the old patch the next time its container is recreated.
+
+## Debug
+
+If you wish to debug this app I preconfigured delve in `.vscode/launch.json`, the configuration is for visual studio code only. If you are using visual studio code add a breakpoint and press f5. Good luck!
