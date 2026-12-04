@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
+	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/logging"
 )
 
 // We give the update retry a limit, we don't want to create an infinite loop
@@ -66,9 +67,11 @@ func performApplicationUpdate(app config.Application, counter int) {
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
-				log.Fatalf("docker %s failed: %s", strings.Join(args, " "), exitErr.Stderr)
+				logging.WriteLog(fmt.Sprintf("docker %s failed: %s", strings.Join(args, " "), exitErr.Stderr), logging.LevelError)
+				return
 			}
-			log.Fatal(err)
+			logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+			return
 		}
 		fmt.Println(string(out))
 	}
@@ -89,10 +92,12 @@ func checkForUpdate(app config.Application, counter int) {
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			log.Fatalf("docker compose ps failed: %s", exitErr.Stderr)
+			logging.WriteLog(fmt.Sprintf("docker compose ps failed: %s", exitErr.Stderr), logging.LevelError)
+			return
 		}
 		// TODO: test this without docker
-		log.Fatal(err) // smt like docker binary not found
+		logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+		return // smt like docker binary not found
 	}
 
 	for _, service := range parseServices(string(out)) {
@@ -101,13 +106,16 @@ func checkForUpdate(app config.Application, counter int) {
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
-				log.Fatalf("docker buildx imagetools inspect %s failed: %s", service.Image, exitErr.Stderr)
+				logging.WriteLog(fmt.Sprintf("docker buildx imagetools inspect %s failed: %s", service.Image, exitErr.Stderr), logging.LevelError)
+				return
 			}
-			log.Fatal(err)
+			logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+			return
 		}
 		var remote RemoteManifest
 		if err := json.Unmarshal(remoteOut, &remote); err != nil {
-			log.Fatalf("parsing manifest of %s: %v", service.Image, err)
+			logging.WriteLog(fmt.Sprintf("parsing manifest of %s: %v", service.Image, err), logging.LevelError)
+			return
 		}
 
 		upToDate := isUpToDate(service.Digest, remote)
