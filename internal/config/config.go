@@ -36,7 +36,3 @@ func GetConfig() Config {
 
 	return cfg
 }
-
-func GetApps() []Application {
-	return GetConfig().Applications
-}

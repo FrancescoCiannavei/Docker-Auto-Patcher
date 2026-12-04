@@ -136,7 +136,7 @@ func checkForUpdate(app config.Application, counter int) {
 }
 
 func PerformUpdate() {
-	applications := config.GetApps()
+	applications := config.GetConfig().Applications
 
 	for _, app := range applications {
 		checkForUpdate(app, 0)
