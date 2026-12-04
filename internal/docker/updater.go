@@ -123,13 +123,19 @@ func checkForUpdate(app config.Application, counter int) {
 }
 
 // parseServices reads the output of checkForUpdate's docker compose ps, one tab-separated service per line
+// Lines without all 4 fields are logged and skipped instead of crashing the run
 func parseServices(out string) []Service {
 	var services []Service
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		if line == "" {
+	for _, line := range strings.Split(out, "\n") {
+		// Trimming the whole output would also strip the trailing tab of an empty last field
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
 		fields := strings.Split(line, "\t")
+		if len(fields) < 4 {
+			log.Printf("skipping unexpected docker compose ps line: %q", line)
+			continue
+		}
 		services = append(services, Service{Name: fields[0], Image: fields[1], State: fields[2], Digest: fields[3]})
 	}
 	return services

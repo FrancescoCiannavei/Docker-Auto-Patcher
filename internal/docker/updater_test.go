@@ -114,6 +114,21 @@ func TestParseServices(t *testing.T) {
 				{Name: "db", Image: "postgres:17", State: "exited", Digest: "sha256:bbb"},
 			},
 		},
+		{
+			name: "line with missing fields is skipped",
+			out:  "web\tnginx:1.27\ndb\tpostgres:17\trunning\tsha256:bbb\n",
+			want: []Service{
+				{Name: "db", Image: "postgres:17", State: "running", Digest: "sha256:bbb"},
+			},
+		},
+		{
+			name: "empty digest on the last line",
+			out:  "web\tnginx:1.27\trunning\tsha256:aaa\ndb\tpostgres:17\trunning\t\n",
+			want: []Service{
+				{Name: "web", Image: "nginx:1.27", State: "running", Digest: "sha256:aaa"},
+				{Name: "db", Image: "postgres:17", State: "running", Digest: ""},
+			},
+		},
 	}
 
 	for _, tt := range tests {
