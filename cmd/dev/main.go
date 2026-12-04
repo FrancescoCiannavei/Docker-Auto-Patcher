@@ -19,7 +19,7 @@ func main() {
 	}
 
 	failed := 0
-	for _, app := range config.GetApps() {
+	for _, app := range config.GetConfig().Applications {
 		args := docker.ComposeUpArgs(app)
 		if os.Args[1] == "down" {
 			// The project name is enough to find the containers. Reusing the custom up command's -f without its --env-file fails on unset variables
