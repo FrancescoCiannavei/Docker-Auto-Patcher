@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"testing"
@@ -83,5 +84,104 @@ func TestComposeUpArgs(t *testing.T) {
 
 	if got := ComposeUpArgs(app); !slices.Equal(got, want) {
 		t.Errorf("ComposeUpArgs() = %q, want %q", got, want)
+	}
+}
+
+func TestParseServices(t *testing.T) {
+	tests := []struct {
+		name string
+		out  string
+		want []Service
+	}{
+		{
+			name: "no services",
+			out:  "",
+			want: nil,
+		},
+		{
+			name: "one service per line",
+			out:  "web\tnginx:1.27\trunning\tsha256:aaa\ndb\tpostgres:17\trunning\tsha256:bbb\n",
+			want: []Service{
+				{Name: "web", Image: "nginx:1.27", State: "running", Digest: "sha256:aaa"},
+				{Name: "db", Image: "postgres:17", State: "running", Digest: "sha256:bbb"},
+			},
+		},
+		{
+			name: "blank lines are skipped",
+			out:  "\nweb\tnginx:1.27\trunning\tsha256:aaa\n\n\ndb\tpostgres:17\texited\tsha256:bbb\n\n",
+			want: []Service{
+				{Name: "web", Image: "nginx:1.27", State: "running", Digest: "sha256:aaa"},
+				{Name: "db", Image: "postgres:17", State: "exited", Digest: "sha256:bbb"},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := parseServices(tt.out); !slices.Equal(got, tt.want) {
+				t.Errorf("parseServices() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsUpToDate(t *testing.T) {
+	// Shaped like the output of docker buildx imagetools inspect --format "{{json .Manifest}}"
+	const multiPlatform = `{
+		"mediaType": "application/vnd.oci.image.index.v1+json",
+		"digest": "sha256:index",
+		"manifests": [
+			{"digest": "sha256:amd64", "platform": {"os": "linux", "architecture": "amd64"}},
+			{"digest": "sha256:arm64", "platform": {"os": "linux", "architecture": "arm64"}}
+		]
+	}`
+	const singlePlatform = `{
+		"mediaType": "application/vnd.oci.image.manifest.v1+json",
+		"digest": "sha256:single"
+	}`
+
+	tests := []struct {
+		name     string
+		digest   string
+		manifest string
+		want     bool
+	}{
+		{
+			name:     "matches the top-level digest",
+			digest:   "sha256:single",
+			manifest: singlePlatform,
+			want:     true,
+		},
+		{
+			name:     "matches a platform manifest",
+			digest:   "sha256:arm64",
+			manifest: multiPlatform,
+			want:     true,
+		},
+		{
+			name:     "outdated single platform image",
+			digest:   "sha256:old",
+			manifest: singlePlatform,
+			want:     false,
+		},
+		{
+			name:     "outdated multi-platform image",
+			digest:   "sha256:old",
+			manifest: multiPlatform,
+			want:     false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var remote RemoteManifest
+			if err := json.Unmarshal([]byte(tt.manifest), &remote); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := isUpToDate(tt.digest, remote); got != tt.want {
+				t.Errorf("isUpToDate(%q) = %t, want %t", tt.digest, got, tt.want)
+			}
+		})
 	}
 }
