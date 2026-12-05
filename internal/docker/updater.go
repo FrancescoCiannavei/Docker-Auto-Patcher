@@ -11,11 +11,21 @@ import (
 	"time"
 
 	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
+	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/logging"
 )
 
 // We give the update retry a limit, we don't want to create an infinite loop
 // The update might fail a second time, better to wait for the next run
 const maxUpdateAttempts = 1
+
+// Every docker command gets its own timeout sized for what it does, a shared one ran out during a pull and failed the commands after it
+const (
+	psTimeout      = 30 * time.Second // Local call to the daemon, the extra room is for a busy daemon
+	configTimeout  = 30 * time.Second // Only reads the compose files, same room as ps
+	inspectTimeout = 30 * time.Second // Network call to the registry, including the auth token request
+	pullTimeout    = 10 * time.Minute // Large images on a slow link take minutes, and killing a pull halfway wastes it
+	upTimeout      = 5 * time.Minute  // Containers with a slow shutdown or health checks need time to stop and start
+)
 
 type Service struct {
 	Name   string
@@ -52,23 +62,28 @@ func ComposeUpArgs(app config.Application) []string {
 }
 
 func performApplicationUpdate(app config.Application, counter int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-
-	for _, args := range [][]string{
-		composeArgs(app, "pull"), // Pulls the udpate
-		ComposeUpArgs(app),       // Rebuilds the container
+	for _, step := range []struct {
+		args    []string
+		timeout time.Duration
+	}{
+		{composeArgs(app, "pull"), pullTimeout}, // Pulls the udpate
+		{ComposeUpArgs(app), upTimeout},         // Rebuilds the container
 	} {
-		cmd := exec.CommandContext(ctx, "docker", args...)
+		// cancel right after the command, a defer in the loop would keep every timer alive until the function returns
+		ctx, cancel := context.WithTimeout(context.Background(), step.timeout)
+		cmd := exec.CommandContext(ctx, "docker", step.args...)
 		cmd.Dir = app.Path
 
 		out, err := cmd.Output()
+		cancel()
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
-				log.Fatalf("docker %s failed: %s", strings.Join(args, " "), exitErr.Stderr)
+				logging.WriteLog(fmt.Sprintf("docker %s failed: %s", strings.Join(step.args, " "), exitErr.Stderr), logging.LevelError)
+				return
 			}
-			log.Fatal(err)
+			logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+			return
 		}
 		fmt.Println(string(out))
 	}
@@ -78,43 +93,78 @@ func performApplicationUpdate(app config.Application, counter int) {
 }
 
 func checkForUpdate(app config.Application, counter int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
+	ctx, cancel := context.WithTimeout(context.Background(), psTimeout)
 	cmd := exec.CommandContext(ctx, "docker", composeArgs(app, "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.Label `com.docker.compose.image`}}")...)
 
 	cmd.Dir = app.Path
 
 	out, err := cmd.Output()
+	cancel()
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			log.Fatalf("docker compose ps failed: %s", exitErr.Stderr)
+			logging.WriteLog(fmt.Sprintf("docker compose ps failed: %s", exitErr.Stderr), logging.LevelError)
+			return
 		}
 		// TODO: test this without docker
-		log.Fatal(err) // smt like docker binary not found
+		logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+		return // smt like docker binary not found
+	}
+
+	// The image each service should run, ps only tells what the containers run right now
+	ctx, cancel = context.WithTimeout(context.Background(), configTimeout)
+	configCmd := exec.CommandContext(ctx, "docker", composeArgs(app, "config", "--format", "json")...)
+	configCmd.Dir = app.Path
+
+	configOut, err := configCmd.Output()
+	cancel()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			logging.WriteLog(fmt.Sprintf("docker compose config failed: %s", exitErr.Stderr), logging.LevelError)
+			return
+		}
+		logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+		return
+	}
+	images, err := configuredImages(configOut)
+	if err != nil {
+		logging.WriteLog(fmt.Sprintf("parsing docker compose config: %v", err), logging.LevelError)
+		return
 	}
 
 	for _, service := range parseServices(string(out)) {
-		remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", service.Image, "--format", "{{json .Manifest}}")
+		image, ok := images[service.Name]
+		if !ok {
+			fmt.Printf("%s (%s) skipped: the compose file has no registry image for it\n", service.Name, service.Image)
+			continue
+		}
+
+		// A fresh timeout per service, the update below can run inside this loop and take minutes
+		ctx, cancel := context.WithTimeout(context.Background(), inspectTimeout)
+		remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", image, "--format", "{{json .Manifest}}")
 		remoteOut, err := remoteCmd.Output()
+		cancel()
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
-				log.Fatalf("docker buildx imagetools inspect %s failed: %s", service.Image, exitErr.Stderr)
+				logging.WriteLog(fmt.Sprintf("docker buildx imagetools inspect %s failed: %s", image, exitErr.Stderr), logging.LevelError)
+				return
 			}
-			log.Fatal(err)
+			logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+			return
 		}
 		var remote RemoteManifest
 		if err := json.Unmarshal(remoteOut, &remote); err != nil {
-			log.Fatalf("parsing manifest of %s: %v", service.Image, err)
+			logging.WriteLog(fmt.Sprintf("parsing manifest of %s: %v", image, err), logging.LevelError)
+			return
 		}
 
 		upToDate := isUpToDate(service.Digest, remote)
-		fmt.Printf("%s (%s) up to date: %t\n", service.Name, service.Image, upToDate)
+		fmt.Printf("%s (%s) up to date: %t\n", service.Name, image, upToDate)
 		if !upToDate {
 			if counter >= maxUpdateAttempts {
-				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", service.Name, service.Image, counter)
+				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", service.Name, image, counter)
 				continue
 			}
 			performApplicationUpdate(app, counter+1)
@@ -139,6 +189,26 @@ func parseServices(out string) []Service {
 		services = append(services, Service{Name: fields[0], Image: fields[1], State: fields[2], Digest: fields[3]})
 	}
 	return services
+}
+
+// configuredImages maps each service to the image its compose file asks for, from the output of docker compose config --format json
+func configuredImages(out []byte) (map[string]string, error) {
+	var project struct {
+		Services map[string]struct {
+			Image string `json:"image"`
+		} `json:"services"`
+	}
+	if err := json.Unmarshal(out, &project); err != nil {
+		return nil, err
+	}
+
+	images := make(map[string]string, len(project.Services))
+	for name, service := range project.Services {
+		if service.Image != "" {
+			images[name] = service.Image
+		}
+	}
+	return images, nil
 }
 
 // A multi-platform image has a digest per platform, so the local digest can match one of the manifests instead of the top-level one

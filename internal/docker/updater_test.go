@@ -140,6 +140,56 @@ func TestParseServices(t *testing.T) {
 	}
 }
 
+func TestConfiguredImages(t *testing.T) {
+	// Shaped like the output of docker compose config --format json, trimmed to the fields that matter
+	const project = `{
+		"name": "blog",
+		"services": {
+			"web": {"image": "nginx:1.30-alpine", "networks": {"default": null}},
+			"app": {"build": {"context": "/srv/blog", "dockerfile": "Dockerfile"}, "networks": {"default": null}},
+			"worker": {"image": "registry.example.com/blog/worker:1.2", "build": {"context": "/srv/blog/worker", "dockerfile": "Dockerfile"}}
+		}
+	}`
+
+	tests := []struct {
+		name    string
+		out     string
+		want    map[string]string
+		wantErr bool
+	}{
+		{
+			name: "services built locally without an image are left out",
+			out:  project,
+			want: map[string]string{
+				"web":    "nginx:1.30-alpine",
+				"worker": "registry.example.com/blog/worker:1.2",
+			},
+		},
+		{
+			name: "no services",
+			out:  `{"name": "blog", "services": {}}`,
+			want: map[string]string{},
+		},
+		{
+			name:    "not json",
+			out:     "services:\n  web:\n    image: nginx:1.30-alpine\n",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := configuredImages([]byte(tt.out))
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("configuredImages() error = %v, wantErr %t", err, tt.wantErr)
+			}
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("configuredImages() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestIsUpToDate(t *testing.T) {
 	// Shaped like the output of docker buildx imagetools inspect --format "{{json .Manifest}}"
 	const multiPlatform = `{
