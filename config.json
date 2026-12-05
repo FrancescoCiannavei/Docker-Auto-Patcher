@@ -4,19 +4,19 @@
 	"applications": [
 		{
 			"name": "PHP App 01",
-			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/php-app-01"
+			"path": "development/php-app-01"
 		},
 		{
 			"name": "Nginx App 01",
-			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-app-01"
+			"path": "development/nginx-app-01"
 		},
 		{
 			"name": "Nginx PHP App 01",
-			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-php-app-01"
+			"path": "development/nginx-php-app-01"
 		},
 		{
 			"name": "Nginx App 02",
-			"path": "/Users/francescociannavei/Dev/Opensource/Docker-Auto-Patcher/development/nginx-app-02",
+			"path": "development/nginx-app-02",
 			"compose-build-arguments": {
 				"-f": "compose.production.yaml",
 				"--env-file": ".env.production"
