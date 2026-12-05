@@ -18,6 +18,14 @@ import (
 // The update might fail a second time, better to wait for the next run
 const maxUpdateAttempts = 1
 
+// Every docker command gets its own timeout sized for what it does, a shared one ran out during a pull and failed the commands after it
+const (
+	psTimeout      = 30 * time.Second // Local call to the daemon, the extra room is for a busy daemon
+	inspectTimeout = 30 * time.Second // Network call to the registry, including the auth token request
+	pullTimeout    = 10 * time.Minute // Large images on a slow link take minutes, and killing a pull halfway wastes it
+	upTimeout      = 5 * time.Minute  // Containers with a slow shutdown or health checks need time to stop and start
+)
+
 type Service struct {
 	Name   string
 	Image  string
@@ -53,21 +61,24 @@ func ComposeUpArgs(app config.Application) []string {
 }
 
 func performApplicationUpdate(app config.Application, counter int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-
-	for _, args := range [][]string{
-		composeArgs(app, "pull"), // Pulls the udpate
-		ComposeUpArgs(app),       // Rebuilds the container
+	for _, step := range []struct {
+		args    []string
+		timeout time.Duration
+	}{
+		{composeArgs(app, "pull"), pullTimeout}, // Pulls the udpate
+		{ComposeUpArgs(app), upTimeout},         // Rebuilds the container
 	} {
-		cmd := exec.CommandContext(ctx, "docker", args...)
+		// cancel right after the command, a defer in the loop would keep every timer alive until the function returns
+		ctx, cancel := context.WithTimeout(context.Background(), step.timeout)
+		cmd := exec.CommandContext(ctx, "docker", step.args...)
 		cmd.Dir = app.Path
 
 		out, err := cmd.Output()
+		cancel()
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
-				logging.WriteLog(fmt.Sprintf("docker %s failed: %s", strings.Join(args, " "), exitErr.Stderr), logging.LevelError)
+				logging.WriteLog(fmt.Sprintf("docker %s failed: %s", strings.Join(step.args, " "), exitErr.Stderr), logging.LevelError)
 				return
 			}
 			logging.WriteLog(fmt.Sprint(err), logging.LevelError)
@@ -81,14 +92,13 @@ func performApplicationUpdate(app config.Application, counter int) {
 }
 
 func checkForUpdate(app config.Application, counter int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
+	ctx, cancel := context.WithTimeout(context.Background(), psTimeout)
 	cmd := exec.CommandContext(ctx, "docker", composeArgs(app, "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.Label `com.docker.compose.image`}}")...)
 
 	cmd.Dir = app.Path
 
 	out, err := cmd.Output()
+	cancel()
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
@@ -101,8 +111,11 @@ func checkForUpdate(app config.Application, counter int) {
 	}
 
 	for _, service := range parseServices(string(out)) {
+		// A fresh timeout per service, the update below can run inside this loop and take minutes
+		ctx, cancel := context.WithTimeout(context.Background(), inspectTimeout)
 		remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", service.Image, "--format", "{{json .Manifest}}")
 		remoteOut, err := remoteCmd.Output()
+		cancel()
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
