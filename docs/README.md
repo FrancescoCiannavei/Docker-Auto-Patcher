@@ -2,4 +2,6 @@
 
 ## Resources
 
-- [Dev](DEV.md)
+- [Configuration](configuration.md)
+- [How it works](how-it-works.md)
+- [Dev](dev.md)
