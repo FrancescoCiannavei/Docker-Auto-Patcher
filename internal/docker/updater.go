@@ -61,7 +61,8 @@ func ComposeUpArgs(app config.Application) []string {
 	return composeArgs(app, "up", "-d")
 }
 
-func performApplicationUpdate(app config.Application, counter int) {
+// serviceName and image are the outdated service that triggered the update, only used to log it
+func performApplicationUpdate(app config.Application, serviceName string, image string, counter int) {
 	for _, step := range []struct {
 		args    []string
 		timeout time.Duration
@@ -87,7 +88,7 @@ func performApplicationUpdate(app config.Application, counter int) {
 		}
 		fmt.Println(string(out))
 	}
-	fmt.Println("performed update")
+	logging.WriteLog(fmt.Sprintf("%s updated, %s (%s) was outdated", app.Name, serviceName, image), logging.LevelNotice)
 
 	checkForUpdate(app, counter) // Need to loop back to the caller function, the update might fail
 }
@@ -167,7 +168,7 @@ func checkForUpdate(app config.Application, counter int) {
 				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", service.Name, image, counter)
 				continue
 			}
-			performApplicationUpdate(app, counter+1)
+			performApplicationUpdate(app, service.Name, image, counter+1)
 		}
 	}
 }
