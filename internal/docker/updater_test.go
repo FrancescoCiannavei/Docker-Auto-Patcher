@@ -1,10 +1,14 @@
 package docker
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"maps"
+	"os/exec"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
 )
@@ -249,4 +253,63 @@ func TestIsUpToDate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestFailureReason(t *testing.T) {
+	// Every command's context is canceled right after it runs, so a canceled context alone isn't a timeout
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	timedOut, cancelTimedOut := context.WithTimeout(context.Background(), 0)
+	defer cancelTimedOut()
+
+	tests := []struct {
+		name string
+		ctx  context.Context
+		err  error
+		want string
+	}{
+		{
+			name: "timed out",
+			ctx:  timedOut,
+			err:  exitError(t, "echo 'half a pull' >&2; exit 1"),
+			want: "timed out after 30s",
+		},
+		{
+			name: "docker's error output",
+			ctx:  canceled,
+			err:  exitError(t, "echo 'no configuration file provided: not found' >&2; exit 1"),
+			want: "no configuration file provided: not found",
+		},
+		{
+			name: "exit status without output",
+			ctx:  canceled,
+			err:  exitError(t, "exit 3"),
+			want: "exit status 3",
+		},
+		{
+			name: "docker not installed",
+			ctx:  canceled,
+			err:  &exec.Error{Name: "docker", Err: exec.ErrNotFound},
+			want: `exec: "docker": executable file not found in $PATH`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := failureReason(tt.ctx, tt.err, 30*time.Second); got != tt.want {
+				t.Errorf("failureReason() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// exitError runs a failing shell script, to get the same *exec.ExitError a failed docker command returns
+func exitError(t *testing.T, script string) error {
+	t.Helper()
+	_, err := exec.Command("sh", "-c", script).Output()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		t.Fatalf("sh -c %q: got %v, want an exit error", script, err)
+	}
+	return err
 }
