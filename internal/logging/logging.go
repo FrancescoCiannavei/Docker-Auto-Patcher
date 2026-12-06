@@ -29,6 +29,13 @@ func WriteLog(message string, level Level) {
 	fmt.Fprintln(f, "["+time.Now().Format(time.TimeOnly)+"]", "["+level.String()+"]", message)
 }
 
+// Fatal writes the message at FATAL level and exits
+// The file keeps the reason once the app is gone, stderr shows it to whoever started the app
+func Fatal(message string) {
+	WriteLog(message, LevelFatal)
+	log.Fatal(message)
+}
+
 // Returns a list of dates based on the log files we have
 // If we have a log on date 2026-12-03 we get the 2026-12-03.log file, we return an array with that date included
 func ListLogs(fromDate time.Time, toDate time.Time) []time.Time {
