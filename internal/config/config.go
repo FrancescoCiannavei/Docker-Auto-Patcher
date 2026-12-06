@@ -2,8 +2,10 @@ package config
 
 import (
 	"encoding/json"
-	"log"
+	"fmt"
 	"os"
+
+	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/logging"
 )
 
 type Image struct {
@@ -26,12 +28,12 @@ type Config struct {
 func GetConfig() Config {
 	data, err := os.ReadFile("config.json")
 	if err != nil {
-		log.Fatal(err)
+		logging.Fatal(fmt.Sprintf("reading config.json: %v", err))
 	}
 
 	var cfg Config
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		log.Fatal(err)
+		logging.Fatal(fmt.Sprintf("parsing config.json: %v", err))
 	}
 
 	return cfg

@@ -61,6 +61,21 @@ func ComposeUpArgs(app config.Application) []string {
 	return composeArgs(app, "up", "-d")
 }
 
+// failureReason explains why a docker command failed, for the log
+// A killed command only reports "signal: killed", so a timeout has to be read from the context
+func failureReason(ctx context.Context, err error, timeout time.Duration) string {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Sprintf("timed out after %s", timeout)
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		if stderr := strings.TrimSpace(string(exitErr.Stderr)); stderr != "" {
+			return stderr
+		}
+	}
+	return err.Error() // e.g. the docker binary isn't installed
+}
+
 // serviceName and image are the outdated service that triggered the update, only used to log it
 func performApplicationUpdate(app config.Application, serviceName string, image string, counter int) {
 	for _, step := range []struct {
@@ -78,12 +93,7 @@ func performApplicationUpdate(app config.Application, serviceName string, image 
 		out, err := cmd.Output()
 		cancel()
 		if err != nil {
-			var exitErr *exec.ExitError
-			if errors.As(err, &exitErr) {
-				logging.WriteLog(fmt.Sprintf("docker %s failed: %s", strings.Join(step.args, " "), exitErr.Stderr), logging.LevelError)
-				return
-			}
-			logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+			logging.WriteLog(fmt.Sprintf("%s: docker %s failed: %s", app.Name, strings.Join(step.args, " "), failureReason(ctx, err, step.timeout)), logging.LevelError)
 			return
 		}
 		fmt.Println(string(out))
@@ -102,14 +112,8 @@ func checkForUpdate(app config.Application, counter int) {
 	out, err := cmd.Output()
 	cancel()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			logging.WriteLog(fmt.Sprintf("docker compose ps failed: %s", exitErr.Stderr), logging.LevelError)
-			return
-		}
-		// TODO: test this without docker
-		logging.WriteLog(fmt.Sprint(err), logging.LevelError)
-		return // smt like docker binary not found
+		logging.WriteLog(fmt.Sprintf("%s: docker compose ps failed: %s", app.Name, failureReason(ctx, err, psTimeout)), logging.LevelError)
+		return
 	}
 
 	// The image each service should run, ps only tells what the containers run right now
@@ -120,17 +124,12 @@ func checkForUpdate(app config.Application, counter int) {
 	configOut, err := configCmd.Output()
 	cancel()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			logging.WriteLog(fmt.Sprintf("docker compose config failed: %s", exitErr.Stderr), logging.LevelError)
-			return
-		}
-		logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+		logging.WriteLog(fmt.Sprintf("%s: docker compose config failed: %s", app.Name, failureReason(ctx, err, configTimeout)), logging.LevelError)
 		return
 	}
 	images, err := configuredImages(configOut)
 	if err != nil {
-		logging.WriteLog(fmt.Sprintf("parsing docker compose config: %v", err), logging.LevelError)
+		logging.WriteLog(fmt.Sprintf("%s: parsing docker compose config: %v", app.Name, err), logging.LevelError)
 		return
 	}
 
@@ -147,17 +146,12 @@ func checkForUpdate(app config.Application, counter int) {
 		remoteOut, err := remoteCmd.Output()
 		cancel()
 		if err != nil {
-			var exitErr *exec.ExitError
-			if errors.As(err, &exitErr) {
-				logging.WriteLog(fmt.Sprintf("docker buildx imagetools inspect %s failed: %s", image, exitErr.Stderr), logging.LevelError)
-				return
-			}
-			logging.WriteLog(fmt.Sprint(err), logging.LevelError)
+			logging.WriteLog(fmt.Sprintf("%s: docker buildx imagetools inspect %s failed: %s", app.Name, image, failureReason(ctx, err, inspectTimeout)), logging.LevelError)
 			return
 		}
 		var remote RemoteManifest
 		if err := json.Unmarshal(remoteOut, &remote); err != nil {
-			logging.WriteLog(fmt.Sprintf("parsing manifest of %s: %v", image, err), logging.LevelError)
+			logging.WriteLog(fmt.Sprintf("%s: parsing manifest of %s: %v", app.Name, image, err), logging.LevelError)
 			return
 		}
 
@@ -165,7 +159,7 @@ func checkForUpdate(app config.Application, counter int) {
 		fmt.Printf("%s (%s) up to date: %t\n", service.Name, image, upToDate)
 		if !upToDate {
 			if counter >= maxUpdateAttempts {
-				log.Printf("%s (%s) still outdated after %d update(s), giving up until the next run", service.Name, image, counter)
+				logging.WriteLog(fmt.Sprintf("%s: %s (%s) still outdated after %d update(s), giving up until the next check", app.Name, service.Name, image, counter), logging.LevelWarn)
 				continue
 			}
 			performApplicationUpdate(app, service.Name, image, counter+1)
