@@ -17,6 +17,11 @@ func WriteLog(message string, level Level) {
 		level = LevelInfo
 	}
 
+	if err := os.MkdirAll(logsDir, 0o755); err != nil {
+		log.Printf("creating logs dir: %v, message was: [%s] %s", err, level, message)
+		return
+	}
+
 	name := logsDir + time.Now().Format(time.DateOnly) + logsFormat
 
 	f, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
