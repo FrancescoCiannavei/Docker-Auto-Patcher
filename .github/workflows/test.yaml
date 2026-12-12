@@ -14,9 +14,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # A space after the tabs is allowed before "*", to align block comment lines
+      - name: Check indentation
+        run: |
+          if git grep -nE -e $'^\t* ' --and --not -e $'^\t* [*]' -- '*.go' '*.html' '*.css' '*.js'; then
+            echo "::error::The lines above are indented with spaces. Use tabs."
+            exit 1
+          fi
+
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted"
+            echo "::error::The files above aren't formatted. Run gofmt -w on them."
+            exit 1
+          fi
 
       - name: Run vet
         run: go vet ./...

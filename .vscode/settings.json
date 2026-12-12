@@ -1,0 +1,14 @@
+{
+	"editor.insertSpaces": false,
+	"editor.detectIndentation": false,
+	// YAML doesn't allow tabs for indentation
+	"[yaml]": {
+		"editor.insertSpaces": true,
+		"editor.detectIndentation": true
+	},
+	// Markdownlint flags hard tabs anywhere, code blocks included (MD010)
+	"[markdown]": {
+		"editor.insertSpaces": true,
+		"editor.detectIndentation": true
+	}
+}
