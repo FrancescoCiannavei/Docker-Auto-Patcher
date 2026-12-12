@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -76,8 +77,8 @@ func failureReason(ctx context.Context, err error, timeout time.Duration) string
 	return err.Error() // e.g. the docker binary isn't installed
 }
 
-// serviceName and image are the outdated service that triggered the update, only used to log it
-func performApplicationUpdate(app config.Application, serviceName string, image string, counter int) {
+// outdated lists the services that triggered the update as "name (image)", only used to log them
+func performApplicationUpdate(app config.Application, outdated []string, counter int) {
 	for _, step := range []struct {
 		args    []string
 		timeout time.Duration
@@ -98,7 +99,7 @@ func performApplicationUpdate(app config.Application, serviceName string, image 
 		}
 		fmt.Println(string(out))
 	}
-	logging.WriteLog(fmt.Sprintf("%s updated, %s (%s) was outdated", app.Name, serviceName, image), logging.LevelNotice)
+	logging.WriteLog(fmt.Sprintf("%s updated, outdated services: %s", app.Name, strings.Join(outdated, ", ")), logging.LevelNotice)
 
 	checkForUpdate(app, counter) // Need to loop back to the caller function, the update might fail
 }
@@ -133,6 +134,10 @@ func checkForUpdate(app config.Application, counter int) {
 		return
 	}
 
+	// One update covers the whole app, so the outdated services are collected first and updated together after the loop
+	// Updating inside the loop left it going over the ps output from before the update, and each stale line updated the app again
+	var outdated []string
+	remotes := map[string]RemoteManifest{} // Services sharing an image, and replicas of a service, only ask the registry once
 	for _, service := range parseServices(string(out)) {
 		image, ok := images[service.Name]
 		if !ok {
@@ -140,31 +145,40 @@ func checkForUpdate(app config.Application, counter int) {
 			continue
 		}
 
-		// A fresh timeout per service, the update below can run inside this loop and take minutes
-		ctx, cancel := context.WithTimeout(context.Background(), inspectTimeout)
-		remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", image, "--format", "{{json .Manifest}}")
-		remoteOut, err := remoteCmd.Output()
-		cancel()
-		if err != nil {
-			logging.WriteLog(fmt.Sprintf("%s: docker buildx imagetools inspect %s failed: %s", app.Name, image, failureReason(ctx, err, inspectTimeout)), logging.LevelError)
-			return
-		}
-		var remote RemoteManifest
-		if err := json.Unmarshal(remoteOut, &remote); err != nil {
-			logging.WriteLog(fmt.Sprintf("%s: parsing manifest of %s: %v", app.Name, image, err), logging.LevelError)
-			return
+		remote, ok := remotes[image]
+		if !ok {
+			// A fresh timeout per image, the registry calls of an app with many images would run a shared one out
+			ctx, cancel := context.WithTimeout(context.Background(), inspectTimeout)
+			remoteCmd := exec.CommandContext(ctx, "docker", "buildx", "imagetools", "inspect", image, "--format", "{{json .Manifest}}")
+			remoteOut, err := remoteCmd.Output()
+			cancel()
+			if err != nil {
+				logging.WriteLog(fmt.Sprintf("%s: docker buildx imagetools inspect %s failed: %s", app.Name, image, failureReason(ctx, err, inspectTimeout)), logging.LevelError)
+				return
+			}
+			if err := json.Unmarshal(remoteOut, &remote); err != nil {
+				logging.WriteLog(fmt.Sprintf("%s: parsing manifest of %s: %v", app.Name, image, err), logging.LevelError)
+				return
+			}
+			remotes[image] = remote
 		}
 
 		upToDate := isUpToDate(service.Digest, remote)
 		fmt.Printf("%s (%s) up to date: %t\n", service.Name, image, upToDate)
-		if !upToDate {
-			if counter >= maxUpdateAttempts {
-				logging.WriteLog(fmt.Sprintf("%s: %s (%s) still outdated after %d update(s), giving up until the next check", app.Name, service.Name, image, counter), logging.LevelWarn)
-				continue
-			}
-			performApplicationUpdate(app, service.Name, image, counter+1)
+		// Each replica has its own ps line, the service only needs to be listed once
+		if outdatedService := fmt.Sprintf("%s (%s)", service.Name, image); !upToDate && !slices.Contains(outdated, outdatedService) {
+			outdated = append(outdated, outdatedService)
 		}
 	}
+
+	if len(outdated) == 0 {
+		return
+	}
+	if counter >= maxUpdateAttempts {
+		logging.WriteLog(fmt.Sprintf("%s: %s still outdated after %d update(s), giving up until the next check", app.Name, strings.Join(outdated, ", "), counter), logging.LevelWarn)
+		return
+	}
+	performApplicationUpdate(app, outdated, counter+1)
 }
 
 // parseServices reads the output of checkForUpdate's docker compose ps, one tab-separated service per line

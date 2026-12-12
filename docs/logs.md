@@ -23,13 +23,13 @@ Only updates and errors go into the log files. Everything else is printed to the
 Each line has the time, the level and the message:
 
 ```text
-[14:30:02] [NOTICE] Shop updated, web (nginx:1.30-alpine) was outdated
+[14:30:02] [NOTICE] Shop updated, outdated services: web (nginx:1.30-alpine), app (php:8.5-fpm)
 [14:45:01] [ERROR] docker compose ps failed: no configuration file provided: not found
 ```
 
 The level is one of `TRACE`, `DEBUG`, `INFO`, `NOTICE`, `WARN`, `ERROR` or `FATAL`. The app writes `NOTICE` when it updates an app, and `ERROR` when something fails.
 
-An update line names the app and the service that was outdated. The update pulls and recreates the whole app, so other services of that app may have been updated too.
+An update line names the app and the services that were outdated. The update pulls and recreates the whole app once, so other services of that app may have been updated too.
 
 When the message has several lines, like docker's error output often does, the lines after the first one have no time or level.
 
