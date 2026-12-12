@@ -4,7 +4,7 @@
 
 - Go, at the version in `go.mod`
 - Docker with the Compose (`docker compose`) and buildx (`docker buildx`) plugins
-- To debug: VS Code with the Go extension, see [Debug](#debug)
+- To debug: [delve](https://github.com/go-delve/delve) or VS Code with the Go extension, see [Debug](#debug)
 
 ## Project layout
 
@@ -38,6 +38,7 @@ Run `make` to list them.
 | Target | What it does |
 | --- | --- |
 | `make run` | Runs the app |
+| `make debug` | Runs the app with delve |
 | `make build` | Builds the binary into `bin/` |
 | `make test` | Runs `go vet` and the tests |
 | `make dev-up` | Starts the test containers |
@@ -132,3 +133,5 @@ docker compose up -d
 If you wish to debug this app I preconfigured delve in `.vscode/launch.json`, the configuration is for visual studio code only. If you are using visual studio code add a breakpoint and press f5. Good luck!
 
 There are two configurations: **Debug app** runs the app from the root of the repository, **Debug tests in current package** runs the tests of the file you have open.
+
+Without VS Code, run `make debug` from the root of the repository. Delve builds the app and pauses it before it starts: add breakpoints with `break <file>:<line>`, then type `continue` to run it.

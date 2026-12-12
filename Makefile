@@ -14,7 +14,7 @@ run: ## Runs the app
 	go run .
 
 debug: ## Runs the app using delve
-	# TODO: Configure delve for this project
+	dlv debug .
 
 build: ## Compile the binary into bin/
 	go build -o $(BIN_DIR)/$(BINARY) .
