@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -312,4 +315,106 @@ func exitError(t *testing.T, script string) error {
 		t.Fatalf("sh -c %q: got %v, want an exit error", script, err)
 	}
 	return err
+}
+
+// fakeDocker stands in for the docker binary: it records each call in $FAKE_DOCKER_DIR/calls and answers from the files next to it
+// pull swaps in ps-after-pull, so the check after an update sees what the containers run then
+const fakeDocker = `#!/bin/sh
+echo "$*" >> "$FAKE_DOCKER_DIR/calls"
+case "$1 $2" in
+"compose ps") cat "$FAKE_DOCKER_DIR/ps" ;;
+"compose config") cat "$FAKE_DOCKER_DIR/config.json" ;;
+"compose pull") cp "$FAKE_DOCKER_DIR/ps-after-pull" "$FAKE_DOCKER_DIR/ps" ;;
+"buildx imagetools") cat "$FAKE_DOCKER_DIR/manifest-$4" ;;
+esac
+`
+
+func TestCheckForUpdate(t *testing.T) {
+	// web runs 2 replicas, so ps lists it twice
+	const outdated = "web\tnginx:1.30\trunning\tsha256:nginx-old\nweb\tnginx:1.30\trunning\tsha256:nginx-old\napp\tphp:8.5\trunning\tsha256:php-old\n"
+	const updated = "web\tnginx:1.30\trunning\tsha256:nginx-new\nweb\tnginx:1.30\trunning\tsha256:nginx-new\napp\tphp:8.5\trunning\tsha256:php-new\n"
+
+	tests := []struct {
+		name        string
+		ps          string
+		psAfterPull string
+		want        map[string]int // How many times each docker command ran
+	}{
+		{
+			name:        "up to date",
+			ps:          updated,
+			psAfterPull: updated,
+			want: map[string]int{
+				"compose ps":                1,
+				"compose config":            1,
+				"buildx imagetools inspect": 2,
+			},
+		},
+		{
+			name:        "outdated services update the app once",
+			ps:          outdated,
+			psAfterPull: updated,
+			want: map[string]int{
+				"compose ps":                2,
+				"compose config":            2,
+				"buildx imagetools inspect": 4,
+				"compose pull":              1,
+				"compose up":                1,
+			},
+		},
+		{
+			name:        "still outdated after the update",
+			ps:          outdated,
+			psAfterPull: outdated,
+			want: map[string]int{
+				"compose ps":                2,
+				"compose config":            2,
+				"buildx imagetools inspect": 4,
+				"compose pull":              1,
+				"compose up":                1,
+			},
+		},
+	}
+
+	t.Chdir(t.TempDir()) // WriteLog writes to ./logs
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, content := range map[string]string{
+				"ps":                  tt.ps,
+				"ps-after-pull":       tt.psAfterPull,
+				"config.json":         `{"services": {"web": {"image": "nginx:1.30"}, "app": {"image": "php:8.5"}}}`,
+				"manifest-nginx:1.30": `{"digest": "sha256:nginx-new"}`,
+				"manifest-php:8.5":    `{"digest": "sha256:php-new"}`,
+			} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(fakeDocker), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("FAKE_DOCKER_DIR", dir)
+
+			checkForUpdate(config.Application{Name: "Shop", Path: t.TempDir()}, 0)
+
+			calls, err := os.ReadFile(filepath.Join(dir, "calls"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]int{}
+			for _, call := range strings.Split(strings.TrimSpace(string(calls)), "\n") {
+				for _, command := range []string{"compose ps", "compose config", "buildx imagetools inspect", "compose pull", "compose up"} {
+					if strings.HasPrefix(call, command) {
+						got[command]++
+					}
+				}
+			}
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("docker calls = %v, want %v\n%s", got, tt.want, calls)
+			}
+		})
+	}
 }
