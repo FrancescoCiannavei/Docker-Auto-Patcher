@@ -14,7 +14,7 @@ Run `docker login` as the user that runs the app:
 
 ## Where the file goes
 
-The app reads `config.json` and writes its logs to `logs/` in the folder you start it from, not the folder the binary is in. For now, keep `config.json` in its own folder and start the app from there, the logs end up in `logs/` next to it.
+The app reads `config.json` and writes its logs to `logs/` in the folder you start it from, not the folder the binary is in. Keep `config.json` in its own folder and start the app from there, the logs end up in `logs/` next to it.
 
 > [!NOTE]
 > Choosing where `config.json` and the logs live is planned in [#11](https://github.com/FrancescoCiannavei/Docker-Auto-Patcher/issues/11).
@@ -76,7 +76,7 @@ docker compose -f compose.production.yaml --env-file .env.production pull
 docker compose -f compose.production.yaml --env-file .env.production up -d
 ```
 
-Each flag can only be set once, since it's a JSON object, so you can't pass two `-f` files yet. Only flags that take a value are supported.
+Each flag can only be set once, since it's a JSON object, so you can't pass two `-f` files. Only flags that take a value are supported.
 
 ## Image tags
 

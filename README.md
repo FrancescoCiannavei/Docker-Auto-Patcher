@@ -15,6 +15,10 @@ You need to pin the major and minor verion of the image you want to use, don't p
 
 - [Get started](./docs/configuration.md): write your `config.json` and register your apps
 - [How it works](./docs/how-it-works.md): how new images are detected and applied
+- [Web](./docs/web.md): the dashboard's pages, and why it has no login
+- [Logs](./docs/logs.md): where the logs go, how to read them, and common errors
+- [Security](./SECURITY.md): what to know before running it, and how to report a vulnerability
 - [Development](./docs/dev.md): run the test apps and work on the code
+- [Contributing](./CONTRIBUTING.md): branches, commits, tests and pull requests
 
 All the pages are listed in the [docs index](./docs/README.md).

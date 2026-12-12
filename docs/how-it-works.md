@@ -22,9 +22,9 @@ A service with both `build:` and `image:` is checked against the registry like a
 
 ## When something fails
 
-If a docker command fails or runs past its timeout, the error is written to that day's log file (`logs/YYYY-MM-DD.log`), which you can read from the dashboard. One failing app doesn't stop the others: the check moves on, and the app is tried again on the next check.
+If a docker command fails or runs past its timeout, the error is written to that day's log file (`logs/YYYY-MM-DD.log`), which you can read from the dashboard, see [Logs](logs.md). One failing app doesn't stop the others: the check moves on, and the app is tried again on the next check.
 
-Successful checks and updates are only printed to the terminal for now.
+Updates are written to the log file too. Checks that find nothing to update are only printed to the terminal.
 
 | Command | Timeout |
 | --- | --- |
@@ -36,13 +36,7 @@ Successful checks and updates are only printed to the terminal for now.
 
 ## The dashboard
 
-The dashboard runs at the `web-listen-address`. It only shows information, it can't start a check or change anything. It has no login, see [Options](configuration.md#options).
-
-| Page | What it shows |
-| --- | --- |
-| `/` | How often the app checks, and the apps in `config.json` |
-| `/logs` | The days that have a log file, with a from/to date filter |
-| `/logs/YYYY-MM-DD` | That day's log, with the time and level of each line |
+The dashboard runs at the `web-listen-address`. It only shows information, it can't start a check or change anything. It has no login, see [Web](web.md).
 
 ## What it doesn't do
 
