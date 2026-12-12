@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -94,6 +95,37 @@ func TestWriteLogAppends(t *testing.T) {
 	}
 	if !strings.HasSuffix(lines[0], "[INFO] first") || !strings.HasSuffix(lines[1], "[WARN] second") {
 		t.Errorf("lines = %q, want [INFO] first then [WARN] second", lines)
+	}
+}
+
+func TestWriteLogMissingDir(t *testing.T) {
+	// No logs/ folder here, unlike useTempLogsDir, so WriteLog has to create it
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	WriteLog("hello", LevelInfo)
+
+	if got := readTodayLog(t, filepath.Join(dir, "logs")); !strings.HasSuffix(got, "[INFO] hello\n") {
+		t.Errorf("log = %q, want it to end with %q", got, "[INFO] hello\n")
+	}
+}
+
+func TestWriteLogDirError(t *testing.T) {
+	// A file named logs makes the folder impossible to create
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("logs", nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stderr strings.Builder
+	prev := log.Writer()
+	log.SetOutput(&stderr)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	WriteLog("hello", LevelInfo)
+
+	if got := stderr.String(); !strings.Contains(got, "creating logs dir") || !strings.Contains(got, "[INFO] hello") {
+		t.Errorf("stderr = %q, want the mkdir error and the lost message", got)
 	}
 }
 
