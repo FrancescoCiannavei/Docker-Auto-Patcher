@@ -107,33 +107,33 @@ func TestParseServices(t *testing.T) {
 		},
 		{
 			name: "one service per line",
-			out:  "web\tnginx:1.27\trunning\tsha256:aaa\ndb\tpostgres:17\trunning\tsha256:bbb\n",
+			out:  "web\tnginx:1.27\trunning\t1d6b88913acd\tsha256:aaa\ndb\tpostgres:17\trunning\t0b6b1b53859e\tsha256:bbb\n",
 			want: []Service{
-				{Name: "web", Image: "nginx:1.27", State: "running", Digest: "sha256:aaa"},
-				{Name: "db", Image: "postgres:17", State: "running", Digest: "sha256:bbb"},
+				{Name: "web", Image: "nginx:1.27", State: "running", ContainerID: "1d6b88913acd", Digest: "sha256:aaa"},
+				{Name: "db", Image: "postgres:17", State: "running", ContainerID: "0b6b1b53859e", Digest: "sha256:bbb"},
 			},
 		},
 		{
 			name: "blank lines are skipped",
-			out:  "\nweb\tnginx:1.27\trunning\tsha256:aaa\n\n\ndb\tpostgres:17\texited\tsha256:bbb\n\n",
+			out:  "\nweb\tnginx:1.27\trunning\t1d6b88913acd\tsha256:aaa\n\n\ndb\tpostgres:17\texited\t0b6b1b53859e\tsha256:bbb\n\n",
 			want: []Service{
-				{Name: "web", Image: "nginx:1.27", State: "running", Digest: "sha256:aaa"},
-				{Name: "db", Image: "postgres:17", State: "exited", Digest: "sha256:bbb"},
+				{Name: "web", Image: "nginx:1.27", State: "running", ContainerID: "1d6b88913acd", Digest: "sha256:aaa"},
+				{Name: "db", Image: "postgres:17", State: "exited", ContainerID: "0b6b1b53859e", Digest: "sha256:bbb"},
 			},
 		},
 		{
 			name: "line with missing fields is skipped",
-			out:  "web\tnginx:1.27\ndb\tpostgres:17\trunning\tsha256:bbb\n",
+			out:  "web\tnginx:1.27\trunning\tsha256:aaa\ndb\tpostgres:17\trunning\t0b6b1b53859e\tsha256:bbb\n",
 			want: []Service{
-				{Name: "db", Image: "postgres:17", State: "running", Digest: "sha256:bbb"},
+				{Name: "db", Image: "postgres:17", State: "running", ContainerID: "0b6b1b53859e", Digest: "sha256:bbb"},
 			},
 		},
 		{
 			name: "empty digest on the last line",
-			out:  "web\tnginx:1.27\trunning\tsha256:aaa\ndb\tpostgres:17\trunning\t\n",
+			out:  "web\tnginx:1.27\trunning\t1d6b88913acd\tsha256:aaa\ndb\tpostgres:17\trunning\t0b6b1b53859e\t\n",
 			want: []Service{
-				{Name: "web", Image: "nginx:1.27", State: "running", Digest: "sha256:aaa"},
-				{Name: "db", Image: "postgres:17", State: "running", Digest: ""},
+				{Name: "web", Image: "nginx:1.27", State: "running", ContainerID: "1d6b88913acd", Digest: "sha256:aaa"},
+				{Name: "db", Image: "postgres:17", State: "running", ContainerID: "0b6b1b53859e", Digest: ""},
 			},
 		},
 	}
@@ -192,6 +192,49 @@ func TestConfiguredImages(t *testing.T) {
 			}
 			if !maps.Equal(got, tt.want) {
 				t.Errorf("configuredImages() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseRepoDigests(t *testing.T) {
+	tests := []struct {
+		name    string
+		out     string
+		want    []string
+		wantErr bool
+	}{
+		{
+			name: "one repository",
+			out:  `["nginx@sha256:aaa"]`,
+			want: []string{"sha256:aaa"},
+		},
+		{
+			// The classic store keeps the old digest when a pull brings the same image under a new one
+			name: "pulled again after the tag's other platforms changed",
+			out:  `["nginx@sha256:old","nginx@sha256:new"]`,
+			want: []string{"sha256:old", "sha256:new"},
+		},
+		{
+			name: "built locally, never pulled or pushed",
+			out:  `[]`,
+			want: []string{},
+		},
+		{
+			name:    "not json",
+			out:     "nginx@sha256:aaa",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseRepoDigests([]byte(tt.out))
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("parseRepoDigests() error = %v, wantErr %t", err, tt.wantErr)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("parseRepoDigests() = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -326,13 +369,37 @@ case "$1 $2" in
 "compose config") cat "$FAKE_DOCKER_DIR/config.json" ;;
 "compose pull") cp "$FAKE_DOCKER_DIR/ps-after-pull" "$FAKE_DOCKER_DIR/ps" ;;
 "buildx imagetools") cat "$FAKE_DOCKER_DIR/manifest-$4" ;;
+"inspect --type") cat "$FAKE_DOCKER_DIR/container-$6" ;;
+"image inspect") cat "$FAKE_DOCKER_DIR/repo-digests-$5" ;;
 esac
 `
 
 func TestCheckForUpdate(t *testing.T) {
+	// The tags point to a multi-platform index, the containers run one of its platform images
+	// On the containerd store a container's image ID is the index digest, and the label is the platform image's digest
+	// On the classic store both are the image's config digest, only the repo digests know the index digest
+	answers := map[string]string{
+		"config.json":                          `{"services": {"web": {"image": "nginx:1.30"}, "app": {"image": "php:8.5"}}}`,
+		"manifest-nginx:1.30":                  `{"digest": "sha256:nginx-index-new", "manifests": [{"digest": "sha256:nginx-new"}]}`,
+		"manifest-php:8.5":                     `{"digest": "sha256:php-index-new", "manifests": [{"digest": "sha256:php-new"}]}`,
+		"container-web-1":                      "sha256:nginx-index-old",
+		"container-web-2":                      "sha256:nginx-index-old",
+		"container-app-1":                      "sha256:php-index-old",
+		"container-classic-1":                  "sha256:nginx-config-old",
+		"container-classic-2":                  "sha256:nginx-config-new",
+		"repo-digests-sha256:nginx-index-old":  `["nginx@sha256:nginx-index-old"]`,
+		"repo-digests-sha256:php-index-old":    `["php@sha256:php-index-old"]`,
+		"repo-digests-sha256:nginx-config-old": `["nginx@sha256:nginx-index-old"]`,
+		"repo-digests-sha256:nginx-config-new": `["nginx@sha256:nginx-index-new"]`,
+	}
+
 	// web runs 2 replicas, so ps lists it twice
-	const outdated = "web\tnginx:1.30\trunning\tsha256:nginx-old\nweb\tnginx:1.30\trunning\tsha256:nginx-old\napp\tphp:8.5\trunning\tsha256:php-old\n"
-	const updated = "web\tnginx:1.30\trunning\tsha256:nginx-new\nweb\tnginx:1.30\trunning\tsha256:nginx-new\napp\tphp:8.5\trunning\tsha256:php-new\n"
+	const outdated = "web\tnginx:1.30\trunning\tweb-1\tsha256:nginx-old\nweb\tnginx:1.30\trunning\tweb-2\tsha256:nginx-old\napp\tphp:8.5\trunning\tapp-1\tsha256:php-old\n"
+	const updated = "web\tnginx:1.30\trunning\tweb-3\tsha256:nginx-new\nweb\tnginx:1.30\trunning\tweb-4\tsha256:nginx-new\napp\tphp:8.5\trunning\tapp-2\tsha256:php-new\n"
+	// web-1 was pulled with the old index, but its platform image is still the one in the new index
+	const otherPlatformsChanged = "web\tnginx:1.30\trunning\tweb-1\tsha256:nginx-new\n"
+	const classicOutdated = "web\tnginx:1.30\trunning\tclassic-1\tsha256:nginx-config-old\n"
+	const classicUpdated = "web\tnginx:1.30\trunning\tclassic-2\tsha256:nginx-config-new\n"
 
 	tests := []struct {
 		name        string
@@ -358,6 +425,8 @@ func TestCheckForUpdate(t *testing.T) {
 				"compose ps":                2,
 				"compose config":            2,
 				"buildx imagetools inspect": 4,
+				"inspect --type container":  3,
+				"image inspect":             3,
 				"compose pull":              1,
 				"compose up":                1,
 			},
@@ -370,6 +439,44 @@ func TestCheckForUpdate(t *testing.T) {
 				"compose ps":                2,
 				"compose config":            2,
 				"buildx imagetools inspect": 4,
+				"inspect --type container":  6,
+				"image inspect":             6,
+				"compose pull":              1,
+				"compose up":                1,
+			},
+		},
+		{
+			name:        "other platforms of the tag changed",
+			ps:          otherPlatformsChanged,
+			psAfterPull: otherPlatformsChanged,
+			want: map[string]int{
+				"compose ps":                1,
+				"compose config":            1,
+				"buildx imagetools inspect": 1,
+			},
+		},
+		{
+			name:        "classic image store, up to date",
+			ps:          classicUpdated,
+			psAfterPull: classicUpdated,
+			want: map[string]int{
+				"compose ps":                1,
+				"compose config":            1,
+				"buildx imagetools inspect": 1,
+				"inspect --type container":  1,
+				"image inspect":             1,
+			},
+		},
+		{
+			name:        "classic image store, outdated",
+			ps:          classicOutdated,
+			psAfterPull: classicUpdated,
+			want: map[string]int{
+				"compose ps":                2,
+				"compose config":            2,
+				"buildx imagetools inspect": 2,
+				"inspect --type container":  2,
+				"image inspect":             2,
 				"compose pull":              1,
 				"compose up":                1,
 			},
@@ -381,13 +488,10 @@ func TestCheckForUpdate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			for name, content := range map[string]string{
-				"ps":                  tt.ps,
-				"ps-after-pull":       tt.psAfterPull,
-				"config.json":         `{"services": {"web": {"image": "nginx:1.30"}, "app": {"image": "php:8.5"}}}`,
-				"manifest-nginx:1.30": `{"digest": "sha256:nginx-new"}`,
-				"manifest-php:8.5":    `{"digest": "sha256:php-new"}`,
-			} {
+			files := maps.Clone(answers)
+			files["ps"] = tt.ps
+			files["ps-after-pull"] = tt.psAfterPull
+			for name, content := range files {
 				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 					t.Fatal(err)
 				}
@@ -406,7 +510,7 @@ func TestCheckForUpdate(t *testing.T) {
 			}
 			got := map[string]int{}
 			for _, call := range strings.Split(strings.TrimSpace(string(calls)), "\n") {
-				for _, command := range []string{"compose ps", "compose config", "buildx imagetools inspect", "compose pull", "compose up"} {
+				for _, command := range []string{"compose ps", "compose config", "buildx imagetools inspect", "inspect --type container", "image inspect", "compose pull", "compose up"} {
 					if strings.HasPrefix(call, command) {
 						got[command]++
 					}

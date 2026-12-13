@@ -21,18 +21,20 @@ const maxUpdateAttempts = 1
 
 // Every docker command gets its own timeout sized for what it does, a shared one ran out during a pull and failed the commands after it
 const (
-	psTimeout      = 30 * time.Second // Local call to the daemon, the extra room is for a busy daemon
-	configTimeout  = 30 * time.Second // Only reads the compose files, same room as ps
-	inspectTimeout = 30 * time.Second // Network call to the registry, including the auth token request
-	pullTimeout    = 10 * time.Minute // Large images on a slow link take minutes, and killing a pull halfway wastes it
-	upTimeout      = 5 * time.Minute  // Containers with a slow shutdown or health checks need time to stop and start
+	psTimeout           = 30 * time.Second // Local call to the daemon, the extra room is for a busy daemon
+	configTimeout       = 30 * time.Second // Only reads the compose files, same room as ps
+	inspectTimeout      = 30 * time.Second // Network call to the registry, including the auth token request
+	localInspectTimeout = 30 * time.Second // docker inspect and docker image inspect only ask the daemon, same room as ps
+	pullTimeout         = 10 * time.Minute // Large images on a slow link take minutes, and killing a pull halfway wastes it
+	upTimeout           = 5 * time.Minute  // Containers with a slow shutdown or health checks need time to stop and start
 )
 
 type Service struct {
-	Name   string
-	Image  string
-	State  string
-	Digest string
+	Name        string
+	Image       string
+	State       string
+	ContainerID string
+	Digest      string
 }
 
 type ImageInfo struct {
@@ -106,7 +108,7 @@ func performApplicationUpdate(app config.Application, outdated []string, counter
 
 func checkForUpdate(app config.Application, counter int) {
 	ctx, cancel := context.WithTimeout(context.Background(), psTimeout)
-	cmd := exec.CommandContext(ctx, "docker", composeArgs(app, "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.Label `com.docker.compose.image`}}")...)
+	cmd := exec.CommandContext(ctx, "docker", composeArgs(app, "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.ID}}\t{{.Label `com.docker.compose.image`}}")...)
 
 	cmd.Dir = app.Path
 
@@ -163,7 +165,17 @@ func checkForUpdate(app config.Application, counter int) {
 			remotes[image] = remote
 		}
 
+		// On the containerd image store the label is the digest of the container's platform image, so changes to the tag's other platforms don't count as an update
+		// On the classic store it's the image's config digest, which never matches the registry, so it falls back to the repo digests: the digest of the whole tag when it was pulled
 		upToDate := isUpToDate(service.Digest, remote)
+		if !upToDate {
+			digests, err := repoDigests(service.ContainerID)
+			if err != nil {
+				logging.WriteLog(fmt.Sprintf("%s: %v", app.Name, err), logging.LevelError)
+				return
+			}
+			upToDate = slices.Contains(digests, remote.Digest)
+		}
 		fmt.Printf("%s (%s) up to date: %t\n", service.Name, image, upToDate)
 		// Each replica has its own ps line, the service only needs to be listed once
 		if outdatedService := fmt.Sprintf("%s (%s)", service.Name, image); !upToDate && !slices.Contains(outdated, outdatedService) {
@@ -181,8 +193,33 @@ func checkForUpdate(app config.Application, counter int) {
 	performApplicationUpdate(app, outdated, counter+1)
 }
 
+// repoDigests returns the registry digests of the image a container runs
+func repoDigests(containerID string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), localInspectTimeout)
+	containerCmd := exec.CommandContext(ctx, "docker", "inspect", "--type", "container", "--format", "{{.Image}}", containerID)
+	out, err := containerCmd.Output()
+	cancel()
+	if err != nil {
+		return nil, fmt.Errorf("docker inspect %s failed: %s", containerID, failureReason(ctx, err, localInspectTimeout))
+	}
+	imageID := strings.TrimSpace(string(out))
+
+	ctx, cancel = context.WithTimeout(context.Background(), localInspectTimeout)
+	imageCmd := exec.CommandContext(ctx, "docker", "image", "inspect", "--format", "{{json .RepoDigests}}", imageID)
+	out, err = imageCmd.Output()
+	cancel()
+	if err != nil {
+		return nil, fmt.Errorf("docker image inspect %s failed: %s", imageID, failureReason(ctx, err, localInspectTimeout))
+	}
+	digests, err := parseRepoDigests(out)
+	if err != nil {
+		return nil, fmt.Errorf("parsing repo digests of %s: %w", imageID, err)
+	}
+	return digests, nil
+}
+
 // parseServices reads the output of checkForUpdate's docker compose ps, one tab-separated service per line
-// Lines without all 4 fields are logged and skipped instead of crashing the run
+// Lines without all 5 fields are logged and skipped instead of crashing the run
 func parseServices(out string) []Service {
 	var services []Service
 	for _, line := range strings.Split(out, "\n") {
@@ -191,11 +228,11 @@ func parseServices(out string) []Service {
 			continue
 		}
 		fields := strings.Split(line, "\t")
-		if len(fields) < 4 {
+		if len(fields) < 5 {
 			log.Printf("skipping unexpected docker compose ps line: %q", line)
 			continue
 		}
-		services = append(services, Service{Name: fields[0], Image: fields[1], State: fields[2], Digest: fields[3]})
+		services = append(services, Service{Name: fields[0], Image: fields[1], State: fields[2], ContainerID: fields[3], Digest: fields[4]})
 	}
 	return services
 }
@@ -218,6 +255,22 @@ func configuredImages(out []byte) (map[string]string, error) {
 		}
 	}
 	return images, nil
+}
+
+// parseRepoDigests keeps the digests from the output of docker image inspect --format "{{json .RepoDigests}}", e.g. ["nginx@sha256:…"]
+func parseRepoDigests(out []byte) ([]string, error) {
+	var references []string
+	if err := json.Unmarshal(out, &references); err != nil {
+		return nil, err
+	}
+
+	digests := make([]string, 0, len(references))
+	for _, reference := range references {
+		if _, digest, ok := strings.Cut(reference, "@"); ok {
+			digests = append(digests, digest)
+		}
+	}
+	return digests, nil
 }
 
 // A multi-platform image has a digest per platform, so the local digest can match one of the manifests instead of the top-level one
