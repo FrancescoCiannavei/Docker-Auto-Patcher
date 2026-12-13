@@ -40,7 +40,7 @@ The app pulls and starts whatever the tag in your compose file points to in the 
 
 ### Credentials
 
-The app never asks for or stores registry credentials. It uses the ones `docker login` saved for the user running it.
+The app never asks for or stores registry credentials. It uses the ones `docker login` saved for the user running it. To show whether you're logged in to Docker Hub, it only checks that Docker's `config.json` has an entry for it, it doesn't use the credentials in it.
 
 ### What it doesn't patch
 

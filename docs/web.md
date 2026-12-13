@@ -9,7 +9,7 @@ The dashboard only shows information: the schedule, the apps and the logs. It ca
 > [!WARNING]
 > The dashboard has no login and no HTTPS. Anyone who can reach the `web-listen-address` can open it.
 
-The pages only show app names and logs, but they load their data from a JSON API under `/api/v1`, which has no login either. The API returns each app as it's written in `config.json`, `path` and `compose-build-arguments` included.
+The pages only show app names and logs, but they load their data from a JSON API under `/api/v1`, which has no login either. The API returns each app as it's written in `config.json`, `path` and `compose-build-arguments` included. It also says whether the user running the app is logged in to Docker Hub, without the username or the credentials.
 
 - Keep the address on `127.0.0.1`, like in the [example](configuration.md#example). Only the machine running the app can open it.
 - An address without a host, like `:4000`, or `0.0.0.0:4000` listens on every network interface: anyone on your network can open it, and anyone on the internet if the port is open.
