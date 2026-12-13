@@ -9,7 +9,7 @@ Every command runs from the app's `path`, with its `compose-build-arguments`.
 1. **Running containers:** `docker compose ps` lists the app's running containers, and the digest of the image each one was created from.
 2. **Wanted images:** `docker compose config` gives the image each service asks for in the compose file, e.g. `nginx:1.30-alpine`.
 3. **Registry:** `docker buildx imagetools inspect` asks the registry which digest that tag points to right now. It only reads the image's manifest, it doesn't download the image. Docker Hub still counts these requests against its pull limit, see [Docker login](configuration.md#docker-login).
-4. **Compare:** if the container's digest matches the registry's, the service is up to date. Most official images are multi-platform: the tag points to a list with one image per platform (`linux/amd64`, `linux/arm64`, ...), and the container runs the one for its platform. A match with the list or any image in it counts as up to date.
+4. **Compare:** if the container's digest matches the registry's, the service is up to date. Most official images are multi-platform: the tag points to a list with one image per platform (`linux/amd64`, `linux/arm64`, ...), and the container runs the one for its platform. A match with the list or any image in it counts as up to date. On Docker's classic image store (`docker info` doesn't show `io.containerd.snapshotter.v1`), the container's digest is one the registry doesn't know. When it doesn't match, the app compares the list digest the image was pulled with instead, read with `docker inspect` and `docker image inspect`. There, a change to any platform of the tag counts as an update: `docker compose pull` downloads nothing new for your platform, and no container is recreated.
 5. **Update:** when one or more services are outdated, the app runs `docker compose pull` and `docker compose up -d` once for the whole app. Compose only recreates the containers whose image changed, the others keep running.
 6. **Check again:** after an update, the app checks again. If a service is still outdated, it gives up until the next check instead of trying again, so a failing update can't loop forever.
 
@@ -31,6 +31,7 @@ Updates are written to the log file too. Checks that find nothing to update are 
 | `docker compose ps` | 30 seconds |
 | `docker compose config` | 30 seconds |
 | `docker buildx imagetools inspect` | 30 seconds |
+| `docker inspect`, `docker image inspect` | 30 seconds |
 | `docker compose pull` | 10 minutes |
 | `docker compose up -d` | 5 minutes |
 
