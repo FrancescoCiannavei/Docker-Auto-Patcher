@@ -47,10 +47,15 @@ Shows the log file of that day, one line per entry, with the time in grey and th
 
 The page doesn't refresh on its own, reload it to see new lines. A day without a log file shows `Could not load the log` with status 404.
 
+### Docker Hub login
+
+Every page has a bar under the header: green when the user running the app is logged in to Docker Hub, red when not, see [Docker login](configuration.md#docker-login). If the app can't read Docker's `config.json`, the bar is red and shows `Could not check the Docker Hub login` with status 500.
+
 ## When it changes
 
 - **Apps and schedule:** the dashboard reads `config.json` once, at startup. Restart the app to see an app you added or removed.
 - **Logs:** read from disk every time you open a page, so new lines show up when you reload.
+- **Docker Hub login:** checked every time you open a page, so a `docker login` or `docker logout` shows up when you reload.
 
 ## If it doesn't load
 

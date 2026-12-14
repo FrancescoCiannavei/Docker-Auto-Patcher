@@ -10,6 +10,8 @@
 	--header-background-color: #375281;
 	--button-background-color: var(--header-background-color);
 	--button-hover-background-color: #46679e;
+	--notice-success-background-color: #1a7f37;
+	--notice-error-background-color: #b62324;
 	--text-color: #fff;
 	--link-color: #5b9dff;
 	--link-hover-color: #8ab8ff;
@@ -124,12 +126,13 @@ li::marker {
 
 header {
 	background-color: var(--header-background-color);
-	padding-top: var(--spacings);
-	padding-bottom: var(--spacings);
 	margin-bottom: var(--section-spacing);
 }
 
-header .wrapper {
+/* The padding is on the top row instead of the header, so the notice sits right under the blue bar */
+header > .wrapper {
+	padding-top: var(--spacings);
+	padding-bottom: var(--spacings);
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -157,6 +160,44 @@ nav a:hover {
 }
 
 nav a:focus-visible {
+	outline-color: var(--text-color);
+}
+
+/* The Docker Hub login bar under the header, hub-login.js picks the color */
+.notice {
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+
+.notice-success {
+	background-color: var(--notice-success-background-color);
+}
+
+.notice-error {
+	background-color: var(--notice-error-background-color);
+}
+
+/* reset.css gives code the body font, and the monospace one looks bigger than Satoshi at the same size */
+.notice code {
+	font-family: ui-monospace, monospace;
+	font-size: var(--font-size-small);
+	padding: 1px 5px;
+	border: 1px solid rgb(255 255 255 / 60%);
+	border-radius: 4px;
+	background-color: rgb(0 0 0 / 10%);
+}
+
+/* White for the same reason as the nav links, the link blue is too low contrast on red and green */
+.notice a {
+	color: var(--text-color);
+}
+
+.notice a:hover {
+	color: var(--text-color);
+	text-decoration: none;
+}
+
+.notice a:focus-visible {
 	outline-color: var(--text-color);
 }
 
