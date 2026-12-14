@@ -12,6 +12,18 @@ async function showSchedule() {
 	}
 }
 
+async function showPaths() {
+	const paths = document.getElementById("paths");
+
+	try {
+		const data = await fetchJSON("/paths");
+		document.getElementById("config-file").textContent = data["config-file"];
+		document.getElementById("logs-dir").textContent = data["logs-dir"];
+	} catch (err) {
+		paths.textContent = `Could not load the paths: ${err.message}`;
+	}
+}
+
 async function showApps() {
 	const status = document.getElementById("apps-status");
 	const list = document.getElementById("apps-list");
@@ -40,4 +52,5 @@ async function showApps() {
 
 showSchedule();
 showApps();
+showPaths();
 showHubLogin();

@@ -28,7 +28,7 @@ Only users you'd trust with root should be able to edit them.
 
 ### The dashboard has no login
 
-Anyone who can reach the `web-listen-address` can see your apps, their paths and your logs. Keep it on `127.0.0.1`, see [No login](docs/web.md#no-login).
+Anyone who can reach the `web-listen-address` can see your apps, their paths, where `config.json` and the logs are, and your logs. Keep it on `127.0.0.1`, see [No login](docs/web.md#no-login).
 
 ### Updates aren't reviewed
 

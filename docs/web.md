@@ -9,7 +9,7 @@ The dashboard only shows information: the schedule, the apps and the logs. It ca
 > [!WARNING]
 > The dashboard has no login and no HTTPS. Anyone who can reach the `web-listen-address` can open it.
 
-The pages only show app names and logs, but they load their data from a JSON API under `/api/v1`, which has no login either. The API returns each app as it's written in `config.json`, `path` and `compose-build-arguments` included. It also says whether the user running the app is logged in to Docker Hub, without the username or the credentials.
+The pages only show app names, where `config.json` and the logs folder are, and the logs, but they load their data from a JSON API under `/api/v1`, which has no login either. The API returns each app as it's written in `config.json`, `path` and `compose-build-arguments` included. It also says whether the user running the app is logged in to Docker Hub, without the username or the credentials.
 
 - Keep the address on `127.0.0.1`, like in the [example](configuration.md#example). Only the machine running the app can open it.
 - An address without a host, like `:4000`, or `0.0.0.0:4000` listens on every network interface: anyone on your network can open it, and anyone on the internet if the port is open.
@@ -25,13 +25,15 @@ ssh -L 4000:127.0.0.1:4000 user@your-server
 
 | Page | What it shows |
 | --- | --- |
-| `/` | How often the app checks, and the apps in `config.json` |
+| `/` | How often the app checks, the apps in `config.json`, and where `config.json` and the logs folder are |
 | `/logs` | The days that have a log file |
 | `/logs/YYYY-MM-DD` | That day's log |
 
 ### Home
 
 Shows `schedule-minutes` and the name of each app in `config.json`, in the same order. It doesn't show whether an app is up to date or when the last check ran, open the logs to see what failed.
+
+Under **Files** it shows the full path of `config.json` and of the logs folder. Use it to check which files the app reads and writes, they depend on the folder it was started from, see [Where the file goes](configuration.md#where-the-file-goes).
 
 ### Logs
 

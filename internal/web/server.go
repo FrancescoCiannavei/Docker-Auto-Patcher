@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
@@ -62,6 +63,11 @@ type scheduleResponse struct {
 	ScheduleMinutes string `json:"schedule-minutes"`
 }
 
+type pathsResponse struct {
+	ConfigFile string `json:"config-file"`
+	LogsDir    string `json:"logs-dir"`
+}
+
 type logResponse struct {
 	Date    string `json:"date"`
 	Content string `json:"content"`
@@ -87,6 +93,22 @@ func serveApi(mux *http.ServeMux) {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /schedule", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, scheduleResponse{ScheduleMinutes: cfg.ScheduleMinutes})
+	})
+	api.HandleFunc("GET /paths", func(w http.ResponseWriter, r *http.Request) {
+		// Absolute, a relative path doesn't say which folder the app was started from
+		configFile, err := filepath.Abs(config.Path())
+		if err != nil {
+			log.Printf("resolving the config file path: %v", err)
+			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "can't resolve the paths"})
+			return
+		}
+		logsDir, err := filepath.Abs(logging.Dir())
+		if err != nil {
+			log.Printf("resolving the logs folder path: %v", err)
+			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "can't resolve the paths"})
+			return
+		}
+		writeJSON(w, http.StatusOK, pathsResponse{ConfigFile: configFile, LogsDir: logsDir})
 	})
 	api.HandleFunc("GET /apps", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, cfg.Applications)

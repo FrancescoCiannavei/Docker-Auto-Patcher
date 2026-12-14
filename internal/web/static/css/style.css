@@ -178,7 +178,8 @@ nav a:focus-visible {
 }
 
 /* reset.css gives code the body font, and the monospace one looks bigger than Satoshi at the same size */
-.notice code {
+.notice code,
+.paths code {
 	font-family: ui-monospace, monospace;
 	font-size: var(--font-size-small);
 	padding: 1px 5px;
@@ -222,6 +223,21 @@ footer {
 
 .section {
 	margin-bottom: var(--section-spacing);
+}
+
+/* A path has no spaces to wrap at, so a long one would run off a phone screen */
+.paths {
+	overflow-wrap: anywhere;
+}
+
+/* Inline, a wrapped path breaks its border into open pieces at every line end, inline-block keeps it in one box */
+.paths code {
+	display: inline-block;
+}
+
+/* Same gap as between list items, otherwise a path that wrapped into a box touches the next label */
+.paths p + p {
+	margin-top: 5px;
 }
 
 /* border and cursor so the class also works on a <button>, which has its own border and default cursor */

@@ -11,6 +11,10 @@ import (
 const logsDir = "./logs/"
 const logsFormat = ".log"
 
+func Dir() string {
+	return logsDir
+}
+
 // 10 commandments of logging: https://www.masterzen.fr/2013/01/13/the-10-commandments-of-logging/
 func WriteLog(message string, level Level) {
 	if level == (Level{}) { // Level{} still compiles, don't write an empty level
