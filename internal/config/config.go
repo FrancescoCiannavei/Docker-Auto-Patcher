@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 
@@ -25,14 +26,14 @@ type Config struct {
 	Applications     []Application `json:"applications"`
 }
 
-const configPath = "config.json"
+var configPath = flag.String("config", "config.json", "path to the config file")
 
 func Path() string {
-	return configPath
+	return *configPath
 }
 
 func GetConfig() Config {
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(*configPath)
 	if err != nil {
 		logging.Fatal(fmt.Sprintf("reading config.json: %v", err))
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"strconv"
 	"time"
@@ -12,6 +13,8 @@ import (
 )
 
 func main() {
+	flag.Parse()
+
 	cfg := config.GetConfig()
 	scheduleMinutes, err := strconv.Atoi(cfg.ScheduleMinutes)
 	if err != nil || scheduleMinutes <= 0 {
