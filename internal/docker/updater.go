@@ -80,7 +80,7 @@ func failureReason(ctx context.Context, err error, timeout time.Duration) string
 }
 
 // outdated lists the services that triggered the update as "name (image)", only used to log them
-func performApplicationUpdate(app config.Application, outdated []string, counter int) {
+func performApplicationUpdate(app config.Application, outdated []string, counter int, remotes map[string]RemoteManifest) {
 	for _, step := range []struct {
 		args    []string
 		timeout time.Duration
@@ -103,10 +103,11 @@ func performApplicationUpdate(app config.Application, outdated []string, counter
 	}
 	logging.WriteLog(fmt.Sprintf("%s updated, outdated services: %s", app.Name, strings.Join(outdated, ", ")), logging.LevelNotice)
 
-	checkForUpdate(app, counter) // Need to loop back to the caller function, the update might fail
+	checkForUpdate(app, counter, remotes) // Need to loop back to the caller function, the update might fail
 }
 
-func checkForUpdate(app config.Application, counter int) {
+// remotes holds the manifests the registry already returned during this PerformUpdate, keyed by image
+func checkForUpdate(app config.Application, counter int, remotes map[string]RemoteManifest) {
 	ctx, cancel := context.WithTimeout(context.Background(), psTimeout)
 	cmd := exec.CommandContext(ctx, "docker", composeArgs(app, "ps", "--format", "{{.Service}}\t{{.Image}}\t{{.State}}\t{{.ID}}\t{{.Label `com.docker.compose.image`}}")...)
 
@@ -139,7 +140,6 @@ func checkForUpdate(app config.Application, counter int) {
 	// One update covers the whole app, so the outdated services are collected first and updated together after the loop
 	// Updating inside the loop left it going over the ps output from before the update, and each stale line updated the app again
 	var outdated []string
-	remotes := map[string]RemoteManifest{} // Services sharing an image, and replicas of a service, only ask the registry once
 	for _, service := range parseServices(string(out)) {
 		image, ok := images[service.Name]
 		if !ok {
@@ -190,7 +190,7 @@ func checkForUpdate(app config.Application, counter int) {
 		logging.WriteLog(fmt.Sprintf("%s: %s still outdated after %d update(s), giving up until the next check", app.Name, strings.Join(outdated, ", "), counter), logging.LevelWarn)
 		return
 	}
-	performApplicationUpdate(app, outdated, counter+1)
+	performApplicationUpdate(app, outdated, counter+1, remotes)
 }
 
 // repoDigests returns the registry digests of the image a container runs
@@ -289,7 +289,10 @@ func isUpToDate(digest string, remote RemoteManifest) bool {
 func PerformUpdate() {
 	applications := config.GetConfig().Applications
 
+	// Apps and services sharing an image, replicas of a service, and the check after an update only ask the registry once
+	// The cache only lives for this call, a tag that moves while it runs is picked up by the next one
+	remotes := map[string]RemoteManifest{}
 	for _, app := range applications {
-		checkForUpdate(app, 0)
+		checkForUpdate(app, 0, remotes)
 	}
 }

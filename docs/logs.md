@@ -42,7 +42,7 @@ When the message has several lines, like docker's error output often does, the l
 | `Cannot connect to the Docker daemon` | Docker isn't running | Start Docker |
 | `no configuration file provided` | The app's `path` has no `compose.yaml` (or `docker-compose.yml`) | Fix the `path`, or point to the file with `-f` in [compose-build-arguments](configuration.md#compose-build-arguments) |
 | `unknown command: docker buildx` or `docker compose` | The buildx or Compose plugin is missing. Older Docker versions say `is not a docker command` | Install the plugin, see [Requirements](configuration.md#requirements) |
-| `toomanyrequests` | Docker Hub's pull rate limit | Run `docker login`, or raise `schedule-minutes`, see [Docker login](configuration.md#docker-login) |
+| `toomanyrequests` | Docker Hub's pull rate limit, reached by the app's updates or by anything else pulling from the same IP address or account | Run `docker login`, see [Docker login](configuration.md#docker-login) |
 | `unauthorized` or `denied` | The user running the app isn't logged in to the registry, or can't access the image | Run `docker login` as that user |
 | `failed:` and nothing after it, or output cut halfway | The command ran past its timeout and was stopped | Check your connection and the registry. The timeouts are in [How it works](how-it-works.md#when-something-fails) |
 

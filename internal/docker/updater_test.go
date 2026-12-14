@@ -405,6 +405,7 @@ func TestCheckForUpdate(t *testing.T) {
 		name        string
 		ps          string
 		psAfterPull string
+		otherApps   int            // Apps checked after this one in the same PerformUpdate, running the same compose project
 		want        map[string]int // How many times each docker command ran
 	}{
 		{
@@ -418,13 +419,24 @@ func TestCheckForUpdate(t *testing.T) {
 			},
 		},
 		{
+			name:        "apps sharing images ask the registry once",
+			ps:          updated,
+			psAfterPull: updated,
+			otherApps:   1,
+			want: map[string]int{
+				"compose ps":                2,
+				"compose config":            2,
+				"buildx imagetools inspect": 2,
+			},
+		},
+		{
 			name:        "outdated services update the app once",
 			ps:          outdated,
 			psAfterPull: updated,
 			want: map[string]int{
 				"compose ps":                2,
 				"compose config":            2,
-				"buildx imagetools inspect": 4,
+				"buildx imagetools inspect": 2,
 				"inspect --type container":  3,
 				"image inspect":             3,
 				"compose pull":              1,
@@ -438,7 +450,7 @@ func TestCheckForUpdate(t *testing.T) {
 			want: map[string]int{
 				"compose ps":                2,
 				"compose config":            2,
-				"buildx imagetools inspect": 4,
+				"buildx imagetools inspect": 2,
 				"inspect --type container":  6,
 				"image inspect":             6,
 				"compose pull":              1,
@@ -474,7 +486,7 @@ func TestCheckForUpdate(t *testing.T) {
 			want: map[string]int{
 				"compose ps":                2,
 				"compose config":            2,
-				"buildx imagetools inspect": 2,
+				"buildx imagetools inspect": 1,
 				"inspect --type container":  2,
 				"image inspect":             2,
 				"compose pull":              1,
@@ -502,7 +514,10 @@ func TestCheckForUpdate(t *testing.T) {
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 			t.Setenv("FAKE_DOCKER_DIR", dir)
 
-			checkForUpdate(config.Application{Name: "Shop", Path: t.TempDir()}, 0)
+			remotes := map[string]RemoteManifest{} // Shared by the apps, like PerformUpdate does
+			for range 1 + tt.otherApps {
+				checkForUpdate(config.Application{Name: "Shop", Path: t.TempDir()}, 0, remotes)
+			}
 
 			calls, err := os.ReadFile(filepath.Join(dir, "calls"))
 			if err != nil {

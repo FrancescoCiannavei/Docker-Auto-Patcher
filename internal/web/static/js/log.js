@@ -1,4 +1,5 @@
 import { fetchJSON } from "./api.js";
+import { showHubLogin } from "./hub-login.js";
 
 // Matches what WriteLog writes: [15:04:05] [LEVEL] message. The level can be empty in logs written before WriteLog defaulted to INFO
 const LINE_PATTERN = /^(\[\d{2}:\d{2}:\d{2}\]) (\[([A-Z]*)\])(.*)$/;
@@ -52,3 +53,4 @@ async function showLog() {
 }
 
 showLog();
+showHubLogin();

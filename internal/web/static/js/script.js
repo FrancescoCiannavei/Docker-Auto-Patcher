@@ -1,4 +1,5 @@
 import { fetchJSON } from "./api.js";
+import { showHubLogin } from "./hub-login.js";
 
 async function showSchedule() {
 	const schedule = document.getElementById("schedule");
@@ -39,3 +40,4 @@ async function showApps() {
 
 showSchedule();
 showApps();
+showHubLogin();

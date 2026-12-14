@@ -12,6 +12,9 @@
 # Test binary, built with `go test -c`
 *.test
 
+# Delve binaries, built by the VS Code debugger
+__debug_bin*
+
 # Code coverage profiles and other test artifacts
 *.out
 coverage.html

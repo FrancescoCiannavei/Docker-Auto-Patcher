@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
+	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/docker"
 	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/logging"
 )
 
@@ -66,6 +67,10 @@ type logResponse struct {
 	Content string `json:"content"`
 }
 
+type hubLoginResponse struct {
+	LoggedIn bool `json:"logged-in"`
+}
+
 // An empty param returns the zero time, which ListLogs treats as no bound
 func parseDateParam(r *http.Request, name string) (time.Time, error) {
 	value := r.URL.Query().Get(name)
@@ -95,6 +100,16 @@ func serveApi(mux *http.ServeMux) {
 			}
 		}
 		writeJSON(w, http.StatusNotFound, errorResponse{Error: "app not found"})
+	})
+	api.HandleFunc("GET /docker-hub-login", func(w http.ResponseWriter, r *http.Request) {
+		// Read on every request, unlike config.json, so a docker login while the app runs shows up without a restart
+		loggedIn, err := docker.HubLoggedIn()
+		if err != nil {
+			log.Printf("checking the Docker Hub login: %v", err)
+			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "can't read the docker config"})
+			return
+		}
+		writeJSON(w, http.StatusOK, hubLoginResponse{LoggedIn: loggedIn})
 	})
 	api.HandleFunc("GET /logs", func(w http.ResponseWriter, r *http.Request) {
 		from, err := parseDateParam(r, "from")

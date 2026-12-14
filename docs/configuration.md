@@ -10,7 +10,7 @@
 Run `docker login` as the user that runs the app:
 
 - **Private registries:** required, otherwise the app can't check or pull your images.
-- **Docker Hub:** recommended. Every check fetches the manifest of each image, and Docker Hub counts those requests against its [pull rate limit](https://docs.docker.com/docker-hub/usage/pulls/), which is lower when you're not logged in. With many apps or a short schedule, you can hit it.
+- **Docker Hub:** optional. Checks don't count against Docker Hub's [pull rate limit](https://docs.docker.com/docker-hub/usage/pulls/), they only read which digest a tag points to. Updates do: `docker compose pull` counts like any other pull. Without a login, the limit is shared by everything that pulls from the same IP address, so log in if other machines or CI jobs pull through it too.
 
 ## Where the file goes
 
