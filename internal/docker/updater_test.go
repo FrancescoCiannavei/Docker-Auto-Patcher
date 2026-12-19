@@ -495,7 +495,11 @@ func TestCheckForUpdate(t *testing.T) {
 		},
 	}
 
-	t.Chdir(t.TempDir()) // WriteLog writes to ./logs
+	// WriteLog writes to ./logs, and reads logs-dir from ./config.json on its first call
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("config.json", []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

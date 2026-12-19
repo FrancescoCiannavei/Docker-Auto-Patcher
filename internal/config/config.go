@@ -3,10 +3,8 @@ package config
 import (
 	"encoding/json"
 	"flag"
-	"fmt"
+	"log"
 	"os"
-
-	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/logging"
 )
 
 type Image struct {
@@ -23,6 +21,7 @@ type Application struct {
 type Config struct {
 	ScheduleMinutes  string        `json:"schedule-minutes"`
 	WebListenAddress string        `json:"web-listen-address"`
+	LogsDir          string        `json:"logs-dir"`
 	Applications     []Application `json:"applications"`
 }
 
@@ -32,15 +31,16 @@ func Path() string {
 	return *configPath
 }
 
+// Errors go to stderr, the terminal or the journal under systemd, not to logging: the logs folder comes from this file
 func GetConfig() Config {
 	data, err := os.ReadFile(*configPath)
 	if err != nil {
-		logging.Fatal(fmt.Sprintf("reading config.json: %v", err))
+		log.Fatalf("reading config.json: %v", err)
 	}
 
 	var cfg Config
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		logging.Fatal(fmt.Sprintf("parsing config.json: %v", err))
+		log.Fatalf("parsing config.json: %v", err)
 	}
 
 	return cfg

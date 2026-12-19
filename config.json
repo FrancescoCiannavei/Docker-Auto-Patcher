@@ -1,6 +1,7 @@
 {
 	"schedule-minutes": "15",
 	"web-listen-address": "127.0.0.1:4000",
+	"logs-dir": "./logs/",
 	"applications": [
 		{
 			"name": "PHP App 01",

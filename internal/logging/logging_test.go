@@ -1,15 +1,23 @@
 package logging
 
 import (
+	"encoding/json"
 	"log"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
+
+func TestMain(m *testing.M) {
+	// The temp folders have no config.json, marking logs-dir as loaded keeps Dir on ./logs/ instead of exiting
+	loadLogsDir.Do(func() {})
+	os.Exit(m.Run())
+}
 
 // useTempLogsDir runs the test from an empty temp directory with a logs/ folder, since the package reads and writes ./logs/ relative to the working directory
 func useTempLogsDir(t *testing.T) string {
@@ -162,6 +170,39 @@ func TestListLogs(t *testing.T) {
 				t.Errorf("ListLogs() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDirFromConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	// No trailing slash, like a logs-dir of /var/log/docker-auto-patcher
+	logs := filepath.Join(dir, "custom")
+	data, err := json.Marshal(map[string]string{"logs-dir": logs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("config.json", data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// TestMain marked logs-dir as loaded, start over so Dir reads the config.json above
+	previous := logsDir
+	loadLogsDir = sync.Once{}
+	t.Cleanup(func() {
+		logsDir = previous
+		loadLogsDir.Do(func() {})
+	})
+
+	WriteLog("hello", LevelInfo)
+
+	if got := readTodayLog(t, logs); !strings.HasSuffix(got, "[INFO] hello\n") {
+		t.Errorf("log = %q, want it to end with %q", got, "[INFO] hello\n")
+	}
+	if got := ListLogs(time.Time{}, time.Time{}); len(got) != 1 {
+		t.Errorf("ListLogs() = %v, want today's log only", got)
+	}
+	if got := ReadLog(time.Now()); !strings.HasSuffix(got, "[INFO] hello\n") {
+		t.Errorf("ReadLog() = %q, want it to end with %q", got, "[INFO] hello\n")
 	}
 }
 

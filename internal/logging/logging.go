@@ -4,14 +4,29 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/FrancescoCiannavei/Docker-Auto-Patcher/internal/config"
 )
 
-const logsDir = "./logs/"
+var (
+	logsDir     = "./logs/"
+	loadLogsDir sync.Once
+)
+
 const logsFormat = ".log"
 
+// Reads logs-dir from config.json on the first call only, so the folder can't change while the updater and the web server write logs
+// The first call has to come after flag.Parse in main, or it reads the default config.json
 func Dir() string {
+	loadLogsDir.Do(func() {
+		if dir := config.GetConfig().LogsDir; dir != "" {
+			logsDir = dir
+		}
+	})
 	return logsDir
 }
 
@@ -21,12 +36,13 @@ func WriteLog(message string, level Level) {
 		level = LevelInfo
 	}
 
-	if err := os.MkdirAll(logsDir, 0o755); err != nil {
+	dir := Dir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		log.Printf("creating logs dir: %v, message was: [%s] %s", err, level, message)
 		return
 	}
 
-	name := logsDir + time.Now().Format(time.DateOnly) + logsFormat
+	name := filepath.Join(dir, time.Now().Format(time.DateOnly)+logsFormat)
 
 	f, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -49,7 +65,7 @@ func Fatal(message string) {
 // If we have a log on date 2026-12-03 we get the 2026-12-03.log file, we return an array with that date included
 func ListLogs(fromDate time.Time, toDate time.Time) []time.Time {
 	var logsList []time.Time
-	logFiles, err := os.ReadDir("./logs/")
+	logFiles, err := os.ReadDir(Dir())
 	if err != nil {
 		return nil
 	}
@@ -77,7 +93,7 @@ func ListLogs(fromDate time.Time, toDate time.Time) []time.Time {
 }
 
 func ReadLog(date time.Time) string {
-	name := logsDir + date.Format(time.DateOnly) + logsFormat
+	name := filepath.Join(Dir(), date.Format(time.DateOnly)+logsFormat)
 	data, err := os.ReadFile(name)
 	if err != nil {
 		return ""

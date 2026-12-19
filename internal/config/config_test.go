@@ -19,6 +19,7 @@ func TestConfigKeys(t *testing.T) {
 			value: Config{},
 			want: []string{
 				"applications",
+				"logs-dir",
 				"schedule-minutes",
 				"web-listen-address",
 			},
